@@ -18,7 +18,7 @@ existe para comunicar essa exatidão sem soar burocrática ou fria.
 
 *Nota de versão*: a identidade original (paleta tinteiro/latão, serifa
 Fraunces, símbolo de círculo+ponteiro em torno do conceito "relojoeiro")
-foi substituída a pedido do Dani por uma identidade azul mais direta —
+foi substituída a pedido do utilizador por uma identidade azul mais direta —
 documento fiscal "IRS" sobre uma calculadora, paleta azul, Inter como
 única tipografia. Este documento descreve a versão atual.
 
@@ -76,7 +76,7 @@ assinatura da marca — não se introduzem outros ícones decorativos ao
 lado dele.
 
 *Nota de versão*: a partir desta versão usa-se diretamente a arte
-original fornecida pelo Dani (`Public/`), não uma recriação vetorial
+original fornecida pelo utilizador (`Public/`), não uma recriação vetorial
 — para máxima fidelidade ao logotipo desenhado, o símbolo é a imagem
 recortada dessa arte, não um SVG redesenhado à mão.
 

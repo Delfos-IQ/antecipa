@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Antecipa — o seu IRS, um ano antes da hora</title>
-  <meta name="description" content="Carregue os seus talões e recibos verdes mês a mês. O Antecipa replica a fórmula oficial de IRS e diz-lhe, hoje, se vai pagar ou receber." />
+  <meta name="description" content="Carregue os seus talões e recibos verdes mês a mês. O Antecipa simula o seu IRS mês a mês e diz-lhe, hoje, se vai pagar ou receber. Portugal continental, residentes; simulação orientativa." />
   <meta name="theme-color" content="#0B1D3A" />
   <!-- Content-Security-Policy: mesmo reforço da app (ver app/index.html).
        Os dois <script> que esta página tinha inline foram extraídos para
@@ -28,13 +28,13 @@
        ficheiro com cache-control: max-age=600 (10 min), e sem isto quem
        tivesse a landing em cache via HTTP podia ver HTML novo com CSS
        antigo por até 10 minutos após um deploy (foi o que aconteceu ao
-       Dani em 22/09/2026: viu o ícone de um cartão de "recursos" enorme
+       utilizador em 22/09/2026: viu o ícone de um cartão de "recursos" enorme
        porque o CSS novo — que lhe dá 28px — ainda não tinha chegado).
        MANUTENÇÃO: subir este número sempre que landing.css mudar. -->
   <link rel="stylesheet" href="landing.css?v=1" />
 
   <meta property="og:title" content="Antecipa — o seu IRS, um ano antes da hora" />
-  <meta property="og:description" content="Simulação de IRS alinhada com a fórmula oficial da AT, mês a mês, com os seus dados a ficarem só no seu dispositivo." />
+  <meta property="og:description" content="Simulação de IRS mês a mês (Portugal continental, residentes), com os seus dados a ficarem só no seu dispositivo." />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://delfos-iq.github.io/antecipa/" />
 </head>
@@ -92,7 +92,7 @@
             <a href="app/" class="btn btn-primary">Começar a antecipar</a>
             <a href="#como-funciona" class="btn btn-secondary">Ver como funciona</a>
           </div>
-          <p class="hero__nota">Auditado linha a linha contra uma Demonstração de Liquidação de IRS real.</p>
+          <p class="hero__nota">Simulação orientativa com a conta aberta — Portugal continental, residentes.</p>
         </div>
 
         <div class="hero__mock" aria-hidden="true">
@@ -107,7 +107,7 @@
               <p class="mock-card__confianca">Já sabemos 67% deste ano com números reais — o resto é a nossa melhor projeção.</p>
             </div>
           </div>
-          <p class="mock-card__legenda">Simulação real de um agregado com 8 meses carregados</p>
+          <p class="mock-card__legenda">Exemplo ilustrativo de simulação</p>
         </div>
       </div>
     </section>
@@ -115,11 +115,11 @@
     <section class="section" id="confianca">
       <div class="wrap section__grid section__grid--split">
         <div class="prose">
-          <h2>Não é uma estimativa. É a fórmula oficial, linha a linha.</h2>
+          <h2>Não é uma média. É a conta aberta, linha a linha.</h2>
           <p class="section__corpo">
             A maioria das calculadoras de IRS adivinha um valor redondo a
-            partir do seu salário. O Antecipa faz o oposto: segue a mesma
-            cadeia de cálculo da Demonstração de Liquidação da AT —
+            partir do seu salário. O Antecipa faz o oposto: simula a
+            cadeia de cálculo do IRS —
             rendimento global, deduções específicas, quociente familiar,
             deduções à coleta — e mostra-lhe cada linha, com a referência
             legal ao lado. É esse rigor que nos interessa — não a média
@@ -190,7 +190,7 @@
           <div class="recurso-card">
             <div class="recurso-card__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 3v18h18"/><path d="M7 14l4-4 4 4 5-6"/></svg></div>
             <h3>Também simula anos já fechados</h3>
-            <p>Além do ano corrente, o Antecipa simula anos fiscais anteriores — comece por 2025 e veja, com a fórmula oficial, quanto deveria ter pago.</p>
+            <p>Além do ano corrente, o Antecipa simula anos fiscais anteriores — comece por 2025 e veja quanto deveria ter pago, em simulação.</p>
           </div>
           <div class="recurso-card">
             <div class="recurso-card__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/><path d="M9 15h6M9 11h2"/></svg></div>
@@ -200,7 +200,7 @@
           <div class="recurso-card">
             <div class="recurso-card__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="10"/></svg></div>
             <h3>Não confie só na nossa palavra</h3>
-            <p>O motor de cálculo foi auditado linha a linha contra uma Demonstração de Liquidação de IRS real — não só testes sintéticos — e reconcilia ao cêntimo, incluindo Segurança Social, ADSE e quotização sindical.</p>
+            <p>O motor de cálculo é testado com casos sintéticos e vetores legais, e mostra cada linha com a referência legal. Não substitui a liquidação oficial da AT.</p>
           </div>
         </div>
       </div>
@@ -216,7 +216,7 @@
           </div>
         </div>
 
-        <!-- Selo de revisão fiscal — pedido do Dani (22/09/2026): tornar
+        <!-- Selo de revisão fiscal — pedido do utilizador (22/09/2026): tornar
              visível e verificável quando os dados fiscais foram revistos,
              não só uma linha pequena escondida dentro da secção de
              privacidade. Texto injetado a partir de
@@ -270,7 +270,7 @@
       <p class="rodape__disclaimer">
         Simulação orientativa com base nos documentos carregados. Não substitui a declaração oficial de IRS nem aconselhamento fiscal certificado.
       </p>
-      <p class="rodape__copyright">© <span id="ano-copyright">2026</span> Daniel Lanzas — Antecipa, simulador de IRS — todos os direitos reservados.</p>
+      <p class="rodape__copyright">© <span id="ano-copyright">2026</span> utilizadorel Lanzas — Antecipa, simulador de IRS — todos os direitos reservados.</p>
     </div>
   </footer>
 
