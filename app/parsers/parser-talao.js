@@ -12,7 +12,7 @@
 // números agregados — bruto, IRS retido, Segurança Social, quotização
 // sindical, ADSE, líquido (ver ui/components/confirmacao.js e
 // engine/calculo-irs.js). CONFIRMADO (22/09/2026, contra os 12 talões
-// reais de 2025 do Dani e a sua declaração/Demonstração de Liquidação
+// reais de 2025 do utilizador e a sua declaração/Demonstração de Liquidação
 // reais): "adse" (categoriaADSE) é mesmo ADSE a sério (contribuição
 // obrigatória para o subsistema legal de saúde, ~3,5% do bruto neste
 // caso) — soma-se à Segurança Social para a dedução específica de
@@ -46,7 +46,7 @@ import { MARCADOR_COLUNA_DIREITA } from "./pdf-text.js";
 // acontece em linhas de REGULARIZAÇÃO/correção (ex.: "Irs - Trabalho
 // Suplementar" ou "S.S.-regime geral" com incidência negativa, quando a
 // entidade corrige um mês anterior). BUG real encontrado em 20/10/2026
-// (Dani comparou o Dashboard contra a sua própria tabela mensal e o
+// (utilizador comparou o Dashboard contra a sua própria tabela mensal e o
 // líquido acumulado não batia certo — rastreado até ao talão de
 // Agosto/2026 de um dos titulares): sem o "-?" abaixo, estas linhas
 // simplesmente não batiam com a regex e eram descartadas em silêncio —
