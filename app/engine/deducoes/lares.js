@@ -1,28 +1,34 @@
-// engine/deducoes/lares.js
-// Encargos com lares (art.º 84º CIRS) — NOVO (24/09/2026). 25% do valor
-// suportado, com um teto de 403,75€ POR BENEFICIÁRIO (a pessoa cujos
-// encargos são pagos — sujeito passivo, ascendente, etc.), não por quem
-// paga nem pelo agregado.
-//
-// Extraído de engine/calculo-irs.js (13/10/2026, split do motor em
-// submódulos por categoria). `valorDeducaoLares` continua exportada com o
-// mesmo nome e assinatura a partir de calculo-irs.js (re-exportada daqui),
-// por ser usada diretamente em ui/ventana-perfil.js. Refatoração pura.
-
+// Encargos com lares/apoio domiciliário (art.º 84.º CIRS): 25% das
+// despesas, teto de 403,75 € POR AGREGADO (metade em separada), dentro
+// do limite global do art.º 78.º n.º 7. Beneficiários: titulares,
+// dependentes, ascendentes e colaterais até ao 3.º grau (campo do
+// agregado `encargosLaresColaterais`).
 import { round2, sum } from "../numero.js";
 
-// `encargosLarAnual` vive no próprio objeto do beneficiário (pessoa ou
-// ascendente) — ver comentário em legislacao-2026.js para o texto legal e
-// a razão de não modelar dependentes/colaterais nesta versão.
+// Pré-visualização por beneficiário no Perfil (sem teto do agregado).
 export function valorDeducaoLares(encargosLarAnual, limites) {
   const config = limites.lares;
   if (!config || !encargosLarAnual) return 0;
-  return round2(Math.min(encargosLarAnual * config.percentagem, config.limitePorBeneficiario));
+  return round2(Math.min(encargosLarAnual * config.percentagem, config.limiteAgregado ?? 403.75));
 }
 
-export function calcularDeducaoLares({ pessoas = [], ascendentes = [], limites }) {
-  const laresSujeitosPassivos = round2(sum(pessoas, (p) => valorDeducaoLares(p?.encargosLarAnual, limites)));
-  const laresAscendentes = round2(sum(ascendentes, (a) => valorDeducaoLares(a?.encargosLarAnual, limites)));
-  const total = round2(laresSujeitosPassivos + laresAscendentes);
-  return { total, laresSujeitosPassivos, laresAscendentes, referenciaLegal: "art.º 84º CIRS" };
+export function calcularDeducaoLares({ pessoas = [], dependentes = [], ascendentes = [], deducoesColeta = {}, limites, regime }) {
+  const config = limites.lares;
+  if (!config) return { total: 0, referenciaLegal: "art.º 84.º CIRS" };
+  const fator = regime === "separada" ? 0.5 : 1;
+  const encargosTitulares = sum(pessoas, (p) => p?.encargosLarAnual || 0);
+  const encargosDependentes = sum(dependentes, (d) => d?.encargosLarAnual || 0);
+  const encargosAscendentes = sum(ascendentes, (a) => a?.encargosLarAnual || 0);
+  const encargosColaterais = deducoesColeta.encargosLaresColaterais || 0;
+  const base = (encargosTitulares + encargosDependentes + encargosAscendentes + encargosColaterais) * fator;
+  const teto = (config.limiteAgregado ?? 403.75) * fator;
+  const total = round2(Math.min(base * config.percentagem, teto));
+  return {
+    total,
+    teto: round2(teto),
+    baseEncargos: round2(base),
+    laresSujeitosPassivos: round2(Math.min(encargosTitulares * fator * config.percentagem, teto)),
+    laresAscendentes: round2(Math.min(encargosAscendentes * fator * config.percentagem, teto)),
+    referenciaLegal: "art.º 84.º CIRS",
+  };
 }
