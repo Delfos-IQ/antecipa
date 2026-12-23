@@ -72,7 +72,7 @@ bottomNav.querySelectorAll(".bottom-nav__item").forEach((btn) =>
   btn.addEventListener("click", () => navegar(btn.dataset.rota))
 );
 
-// Aviso de nova versão (25/09/2026, pedido do Dani: "que podemos hacer
+// Aviso de nova versão (25/09/2026, pedido do utilizador: "que podemos hacer
 // para que el service worker se actualize sin tanto esfuerzo... un botón
 // de actualizar"). Até aqui, sw.js já fazia skipWaiting()+clients.claim()
 // sozinho assim que uma nova versão instalava — ou seja, o service worker

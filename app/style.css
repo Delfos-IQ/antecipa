@@ -74,7 +74,7 @@
   --font-body: "Inter", system-ui, sans-serif;
   --font-mono: "Inter", system-ui, sans-serif;
   /* --font-result (13/10/2026, mockups "premium design" aprovados pelo
-     Dani): usada SÓ na cifra do .resultado-selo__valor — uma serifa
+     utilizador): usada SÓ na cifra do .resultado-selo__valor — uma serifa
      separada para destacar o único número que o utilizador vem à app
      ver, não uma mudança de tipografia global. --font-display/--font-body/
      --font-mono continuam todos em Inter. */
@@ -94,7 +94,7 @@
      interno PADRÃO de qualquer cartão principal de conteúdo em toda a
      app — Perfil, Deduções, o cartão de detalhe da Simulação, as
      "Sugestões para pagar menos", os cartões de comparação de regime.
-     Pedido do Dani: unificar as margens internas da app inteira, em
+     Pedido do utilizador: unificar as margens internas da app inteira, em
      vez de cada ecrã escolher o seu próprio valor (--space-4 aqui,
      --space-6 ali) como acontecia até agora. Um único sítio para mudar
      o padding de "um cartão" na app toda.
@@ -113,13 +113,13 @@
      margin-bottom:var(--space-4) repetido inline em cada cartão, em
      cada um dos dois ficheiros; agora é um único gap no contentor (ver
      .cartoes-grid mais abaixo), igual em ambos os ecrãs. Pedido do
-     Dani: mais respiro entre o fim de um cartão e o início do
+     utilizador: mais respiro entre o fim de um cartão e o início do
      seguinte, não só dentro de cada cartão. Mesma lógica do
      --card-pad — menor no telemóvel. */
   --card-gap: var(--space-6);
   --max-content: 640px;
-  /* 25/09/2026 — 1040px (resposta ao Dani, "está muito comprimido"/"pouco
-     apelativa"): num monitor externo grande (confirmado pelo Dani — as
+  /* 25/09/2026 — 1040px (resposta ao utilizador, "está muito comprimido"/"pouco
+     apelativa"): num monitor externo grande (confirmado pelo utilizador — as
      suas capturas mostravam ~1920px de largura), 1040px deixava quase
      metade do ecrã em margens brancas. Subido para 1400px — ainda deixa
      uma margem confortável em monitores muito largos, mas usa muito mais
@@ -146,7 +146,7 @@
    e só o segundo uso pode mudar aqui sem partir o primeiro. Todos os
    pares texto/fundo abaixo foram verificados com um script de contraste
    (ver relatório) — ≥4.5:1 para texto normal em todos os casos. */
-/* 20/10/2026 (3ª volta, mesmo dia) — pedido do Dani: "un botón para
+/* 20/10/2026 (3ª volta, mesmo dia) — pedido do utilizador: "un botón para
    alternar entre el modo oscuro y claro en la app... el website tendria
    y la app tendria que estar en concordancia". Até aqui o modo escuro
    só existia via @media (prefers-color-scheme: dark) — seguia SÓ o
@@ -176,11 +176,11 @@
       tags) com texto branco por cima; mudar o valor partiria esse
       contraste. Ver --brass-light abaixo para o mesmo azul em uso de
       texto. */
-    /* REDESENHO do modo escuro (20/10/2026, 2ª volta — pedido do Dani:
+    /* REDESENHO do modo escuro (20/10/2026, 2ª volta — pedido do utilizador:
        "rediseñar el modo oscuro, no me convence nada" — os retoques de
        contraste feitos mais cedo no mesmo dia não chegavam). Till
        agora o modo escuro era uma variante mais escura do azul de marca;
-       a pedido do Dani ("más sobrio, con una estética más selecta"),
+       a pedido do utilizador ("más sobrio, con una estética más selecta"),
        passa a uma paleta quase preta e quente (antracite, não azul nem
        cinza frio) com um dourado/latão envelhecido como único acento —
        em vez do azul vivo que era usado tanto para acento como para
@@ -314,7 +314,7 @@ button, input, select, textarea { font-family: inherit; font-size: 1rem; }
 .app-header__logo:focus-visible { outline: 2px solid var(--brass-light); outline-offset: 3px; }
 
 /* ---------- Botão de alternar tema (claro/escuro) ----------
-   20/10/2026, pedido do Dani: "un botón para alternar entre el modo
+   20/10/2026, pedido do utilizador: "un botón para alternar entre el modo
    oscuro y claro en la app... el website tendria y la app tendria que
    estar en concordancia" — mesma classe/markup usada aqui e em
    landing.css, só o fundo/cor do cabeçalho onde vive é diferente (aqui
@@ -379,7 +379,7 @@ button, input, select, textarea { font-family: inherit; font-size: 1rem; }
 @media (min-width: 1024px) {
   #app {
     display: grid;
-    /* 300px (antes 240px) — pedido do Dani (20/10/2026): "el menú
+    /* 300px (antes 240px) — pedido do utilizador (20/10/2026): "el menú
        lateral también más grande", a par do logótipo e dos ícones
        maiores abaixo, que precisam de mais respiro à volta. */
     grid-template-columns: 300px 1fr;
@@ -395,7 +395,7 @@ button, input, select, textarea { font-family: inherit; font-size: 1rem; }
   .bottom-nav { grid-area: nav; }
   .app-main { grid-area: main; }
 
-  /* Logótipo maior em escritório (20/10/2026, pedido do Dani: "yo queria
+  /* Logótipo maior em escritório (20/10/2026, pedido do utilizador: "yo queria
      los logos al doble y las letras de la marca también") — só neste
      breakpoint; em telemóvel o cabeçalho continua compacto, por falta de
      espaço vertical.
@@ -434,7 +434,7 @@ button, input, select, textarea { font-family: inherit; font-size: 1rem; }
     width: 100%;
     border-top: none;
     border-right: 1px solid var(--hairline);
-    /* gap/padding maiores (20/10/2026, pedido do Dani: "el menú lateral
+    /* gap/padding maiores (20/10/2026, pedido do utilizador: "el menú lateral
        también más grande") — a condizer com a coluna mais larga
        (300px) e os ícones maiores abaixo. */
     gap: var(--space-2);
@@ -464,7 +464,7 @@ button, input, select, textarea { font-family: inherit; font-size: 1rem; }
    maioria dos outros usos (onboarding, formulários de Perfil/Deduções) são
    sequências de campos/botões onde a ordem de leitura de cima a baixo
    importa mais do que aproveitar a largura — e o .cartoes-grid já teve 3
-   tentativas de grelha multi-coluna explicitamente rejeitadas pelo Dani
+   tentativas de grelha multi-coluna explicitamente rejeitadas pelo utilizador
    (ver comentário mais acima), pela mesma razão. */
 .stack--cols { gap: var(--space-4); }
 @media (min-width: 1024px) {
@@ -474,7 +474,7 @@ button, input, select, textarea { font-family: inherit; font-size: 1rem; }
 /* .cartoes-grid — ecrãs feitos de uma lista de .card empilhados (Perfil,
    Deduções). HISTÓRICO (25/09/2026): passou por 3 tentativas de grelha
    multi-coluna (grid 2 colunas → mosaico multi-column 2 colunas → 3
-   colunas) para aproveitar ecrãs largos. O Dani rejeitou as 3 — cartões
+   colunas) para aproveitar ecrãs largos. O utilizador rejeitou as 3 — cartões
    de formulário com campos e texto de ajuda ficam "cortados"/estreitos
    em coluna múltipla e a experiência piora, mesmo sem vazios nem bugs.
    Pedido explícito: voltar a uma única coluna, tal como era antes de
@@ -484,17 +484,17 @@ button, input, select, textarea { font-family: inherit; font-size: 1rem; }
    coluna só, mas com um teto de largura próprio para não esticar cada
    campo por um ecrã de 1400px de largura.
    25/09/2026 (2ª volta, mesmo dia): com a coluna única confirmada boa
-   pelo Dani, pediu mais largura ainda — "quiero que la tarjeta blanca
+   pelo utilizador, pediu mais largura ainda — "quiero que la tarjeta blanca
    sea más ancha, para darle un poco más de margen a las letras". O teto
    inicial (--max-content, 640px) era pensado para campos de formulário
    curtos do onboarding, não para cartões com parágrafos de texto de
    ajuda. Subido para 880px, fixo (já não --max-content, para não afetar
    o onboarding).
-   25/09/2026 (3ª volta, mesmo dia): no monitor externo largo do Dani,
+   25/09/2026 (3ª volta, mesmo dia): no monitor externo largo do utilizador,
    880px ainda deixava margens brancas enormes dos dois lados ("necesito
    más espacio", com capturas reais a confirmar). Subido bastante mais,
    para 1200px.
-   25/09/2026 (4ª volta, mesmo dia): o Dani reparou em dois problemas com
+   25/09/2026 (4ª volta, mesmo dia): o utilizador reparou em dois problemas com
    capturas lado a lado — (1) esse teto de 1200px, PRÓPRIO desta classe,
    fazia os cartões de Perfil/Deduções terminarem numa borda diferente
    da dos cartões de Simulação (estes últimos nunca tiveram teto
@@ -506,7 +506,7 @@ button, input, select, textarea { font-family: inherit; font-size: 1rem; }
    mesma largura que qualquer outro ecrã dentro do .app-main, por isso
    as bordas alinham sempre, seja qual for o ecrã; e subido o padding
    interno de cada .card.
-   25/09/2026 (5ª volta, mesmo dia): pedido do Dani — unificar as
+   25/09/2026 (5ª volta, mesmo dia): pedido do utilizador — unificar as
    margens internas de toda a app, em vez de cada ecrã escolher o seu
    próprio padding. Ver --card-pad em :root e o padding agora definido
    diretamente em .card (mais abaixo) — os style="padding:..." inline
@@ -519,7 +519,7 @@ button, input, select, textarea { font-family: inherit; font-size: 1rem; }
   gap: var(--card-gap);
 }
 
-/* ---------- Perfil em cartões "premium" (20/10/2026, pedido do Dani:
+/* ---------- Perfil em cartões "premium" (20/10/2026, pedido do utilizador:
    "rediseñar el menú del perfil, agrupar por tarjetas, darle un aspecto
    premium") — cada .card de Perfil ganha um cabeçalho com ícone circular
    (em vez do <p class="section-title"> a solo) e um leve efeito de
@@ -604,7 +604,7 @@ button, input, select, textarea { font-family: inherit; font-size: 1rem; }
 .doc-card__data { color: var(--muted); font-size: 0.76rem; margin-top: 2px; }
 
 /* ---------- Barra de progresso "dedução correspondente" ----------
-   Ventana Deduções (22/09/2026, pedido do Dani: replicar a barra do
+   Ventana Deduções (22/09/2026, pedido do utilizador: replicar a barra do
    Portal das Finanças/e-Fatura) e o desglose da linha 8 em Ventana 14.
    Atualizada via JS (largura de .dedu-barra__fill, texto dos spans
    data-barra-*) a cada "input" nos campos relacionados — ver
@@ -641,18 +641,18 @@ button, input, select, textarea { font-family: inherit; font-size: 1rem; }
   font-style: italic;
 }
 
-/* Ícones dos cartões de Deduções (24/09/2026, pedido do Dani ao ver os
+/* Ícones dos cartões de Deduções (24/09/2026, pedido do utilizador ao ver os
    ícones a cores do e-Fatura: monocromáticos e na paleta da marca, não uma
    cor por categoria — mesmo tratamento de .recurso-card__icon na landing,
    um único acento azul (--brass), nunca decorativo a cores.
    Tratamento "duotone" (20/10/2026, redesenho pessoa-primeiro, pedido do
-   Dani: "imagenes SVG propias de la app y con aspecto premium") — cada
+   utilizador: "imagenes SVG propias de la app y con aspecto premium") — cada
    ícone passa a ter uma silhueta preenchida de opacidade baixa por trás
    do traçado de linha, mas continua a usar só o acento de marca, nunca
    uma segunda cor — substitui .dedu-grupo__icone (mantido como alias). */
 .dedu-grupo__titulo { display: flex; align-items: center; gap: var(--space-2); }
 .dedu-grupo__icone, .dedu-icone { display: inline-flex; flex: none; color: var(--accent-text); }
-/* 28px (antes 20px) — pedido do Dani (20/10/2026): "imágenes SVG
+/* 28px (antes 20px) — pedido do utilizador (20/10/2026): "imágenes SVG
    mayores" ao comparar com o e-Fatura, que usa ícones grandes por
    categoria. A variante --pequeno (tabs de pessoa, subcategorias de
    exigência de fatura) mantém-se discreta. */
@@ -661,7 +661,7 @@ button, input, select, textarea { font-family: inherit; font-size: 1rem; }
 .dedu-icone--pequeno svg { width: 16px; height: 16px; }
 
 /* Grelha "estilo e-Fatura" dos cartões de Deduções (20/10/2026, pedido
-   do Dani: "pensaba que la parte de las deducciones estaría más
+   do utilizador: "pensaba que la parte de las deducciones estaría más
    alineado con la forma de presentación de e-factura... dos o tres
    tarjetas por línea"). Classe PRÓPRIA deste ecrã — NÃO aplicada a
    .cartoes-grid em geral (Perfil continua em coluna única: ver o
@@ -673,7 +673,7 @@ button, input, select, textarea { font-family: inherit; font-size: 1rem; }
    linha esticava para ocupar a linha INTEIRA (ex.: "Exigência de
    fatura" a ocupar a largura toda, muito mais largo que os outros) em
    vez de ficar do tamanho normal com espaço vazio ao lado, que é o que
-   o e-Fatura faz e o que o Dani pediu. */
+   o e-Fatura faz e o que o utilizador pediu. */
 .dedu-cartoes-grid {
   display: grid;
   gap: var(--space-4);
@@ -690,7 +690,7 @@ button, input, select, textarea { font-family: inherit; font-size: 1rem; }
    e por dependente, ver renderVentanaDeducoes em ui/ventana-deducoes.js.
    Diferente de .pessoa-tabs (que assume sempre exactamente 2 titulares,
    lado a lado em ecrã largo): aqui o número de tabs varia (2 titulares +
-   N dependentes no caso real do Dani), por isso fica sempre em modo tab
+   N dependentes no caso sintético), por isso fica sempre em modo tab
    — nunca lado a lado — com scroll horizontal em ecrã estreito. */
 .dedu-pessoa-tabs {
   display: flex;
@@ -755,7 +755,7 @@ button, input, select, textarea { font-family: inherit; font-size: 1rem; }
 [data-action="usar-ano"][disabled] { opacity: 1; color: var(--heading); cursor: default; }
 
 /* Barra de ações da Simulação — "Ver cálculo completo" / "Ver detalhe
-   mês a mês" / exportar PDF (20/10/2026, pedido do Dani: "los botones
+   mês a mês" / exportar PDF (20/10/2026, pedido do utilizador: "los botones
    con aspecto premium y alineados"). Antes eram duas linhas
    `.row-between` separadas (uma por cada painel que abrem), com os
    dois botões de exportar PDF como `.btn-ghost` sem contorno — liam-se
@@ -810,13 +810,13 @@ label { display: block; font-weight: 500; margin-bottom: var(--space-1); font-si
    relação ao campo anterior (var(--space-2), 8px — metade do
    var(--space-4) que qualquer outro campo usa) e a idade calculada
    espremida na mesma linha, a dar a volta de forma estranha em ecrãs
-   estreitos. Unificado aqui (25/09/2026, pedido do Dani: "mira el
+   estreitos. Unificado aqui (25/09/2026, pedido do utilizador: "mira el
    rectángulo de Sofía... está todo muy desproporcionado") — um único
    componente com rótulo verdadeiro, espaçamento igual ao resto dos
    campos, e a idade como field-hint normal, numa linha própria. */
 .campo-data { margin-bottom: var(--space-4); }
 .campo-data__linha { display: flex; gap: var(--space-2); align-items: center; }
-/* Especificidade (25/09/2026, bug real — Dani viu os 3 campos empilhados
+/* Especificidade (25/09/2026, bug real — utilizador viu os 3 campos empilhados
    a ecrã inteiro, não lado a lado): um seletor de atributo como
    input[type="text"] (mais abaixo, com width:100%) tem MAIS
    especificidade do que uma classe simples como .campo-data__dia,
@@ -833,7 +833,7 @@ input[type="text"], input[type="number"], input[type="date"], input[type="email"
   border: 1px solid var(--hairline);
   border-radius: var(--radius-sm);
   background: var(--card);
-  /* Encolhidos (25/09/2026, pedido do Dani depois do caso da Sofia:
+  /* Encolhidos (25/09/2026, pedido do utilizador depois do caso da Sofia:
      "hazlo con todos los rectángulos, los encogemos a la mitad") — o
      padding vertical de 11px + min-height:44px vinha do alvo de toque
      recomendado (Apple/Google pedem ≥44px), pensado sobretudo para
@@ -975,7 +975,7 @@ input:focus, select:focus { border-color: var(--brass); }
      "oportunidades card" em ventana-14.js), por isso herda o padding
      padrão de .card (--card-pad) em vez de um valor próprio. */
   border-left: 3px solid var(--brass-light);
-  /* display:grid + gap (20/10/2026, pedido do Dani: "en tarjetas
+  /* display:grid + gap (20/10/2026, pedido do utilizador: "en tarjetas
      agrupadas") — substitui a separação por hairline de cada item por
      cartões individuais próprios (ver .oportunidade-item abaixo),
      espaçados uns dos outros em vez de só separados por uma linha.
@@ -1212,7 +1212,7 @@ input:focus, select:focus { border-color: var(--brass); }
 }
 /* Era --brass-soft (um azul PÁLIDO — a mesma família de cor do estado
    "sem dados"/--hairline, por isso lia-se quase igual) — bug real
-   reportado pelo Dani (20/10/2026): "esperaba un azul oscuro los meses
+   reportado pelo utilizador (20/10/2026): "esperaba un azul oscuro los meses
    con información cargada". Passa a --brass sólido (o mesmo azul de
    marca usado como fundo de botões/tags), com texto branco — agora o
    mês com dados reais destaca-se claramente do mês ainda projetado. */
@@ -1246,7 +1246,7 @@ input:focus, select:focus { border-color: var(--brass); }
 }
 .mes-barras__col { flex: 1; display: flex; flex-direction: column; align-items: center; height: 100%; }
 /* height fixa em px (25/09/2026, corrige gráfico invisível reportado
-   pelo Dani, capturas reais em Safari): antes tinha `flex: 1` em vez de
+   pelo utilizador, capturas reais em Safari): antes tinha `flex: 1` em vez de
    uma altura fixa — o Safari, ao contrário do Chrome, nem sempre trata a
    altura resultante de flex:1 como "definida" para efeitos de resolver a
    `height:X%` inline do .mes-barras__fill lá dentro, e a barra colapsava
@@ -1265,7 +1265,7 @@ input:focus, select:focus { border-color: var(--brass); }
 .mes-barras__fill { width: 100%; background: var(--hairline); }
 .mes-barras__fill[data-real="true"] { background: var(--brass); }
 .mes-barras__fill[data-cor="pagar"][data-real="true"] { background: var(--pagar); }
-/* Rendimento líquido por mês (25/09/2026, pedido do Dani: "los gráficos
+/* Rendimento líquido por mês (25/09/2026, pedido do utilizador: "los gráficos
    de columnas eran mucho más ricos y con colores") — antes usava o
    mesmo azul neutro (--brass) do resto da app; passa a usar --devolver
    (o mesmo verde do cartão "Líquido acumulado" logo acima), tal como
@@ -1276,7 +1276,7 @@ input:focus, select:focus { border-color: var(--brass); }
 .mes-barras__label { font-size: 0.62rem; color: var(--muted); margin-top: 4px; }
 
 /* Tooltip real ao passar o rato na barra (13/10/2026, mockups "premium
-   design" aprovados pelo Dani) — só em desktop (mesma convenção de
+   design" aprovados pelo utilizador) — só em desktop (mesma convenção de
    @media (min-width: 1024px) já usada no resto do ficheiro); em
    telemóvel o `title` nativo do próprio .mes-barras__col (ver
    ui/ventana-13.js) continua a servir de fallback ao toque longo. O
@@ -1313,7 +1313,7 @@ input:focus, select:focus { border-color: var(--brass); }
   overflow: hidden;
 }
 .plafond-fill { height: 100%; background: var(--brass); border-radius: 4px; transition: width 0.2s ease; }
-/* Cor ao atingir 100% do teto (19/10/2026, pedido do Dani): era --pagar
+/* Cor ao atingir 100% do teto (19/10/2026, pedido do utilizador): era --pagar
    (vermelho de "vai pagar"), o que lia como alarme — mas atingir o teto
    de uma dedução é uma coisa boa (extraiu-se o máximo possível dessa
    categoria), não um aviso. Alinhado com .dedu-barra__fill (Ventana
@@ -1417,14 +1417,14 @@ input:focus, select:focus { border-color: var(--brass); }
    deliberadamente distinto do azul "Mais vantajoso" acima, para os dois
    sinais não se confundirem quando um cartão tem só um deles (ex.:
    selecionar o regime que NÃO é o mais vantajoso, só para comparar). Usa
-   a mesma cor verde do selo "a devolver" — o pedido do Dani foi
+   a mesma cor verde do selo "a devolver" — o pedido do utilizador foi
    literalmente "a tarjeta verde como selección". */
 .comparacao-card[data-selecionado="true"] { border-color: var(--devolver); box-shadow: 0 0 0 3px var(--devolver-bg); }
 .comparacao-card__titulo { font-weight: 600; display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); }
 .comparacao-card__badge { font-size: 0.72rem; background: var(--brass); color: #fff; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
 .comparacao-card__selecionada { font-size: 0.72rem; color: var(--devolver-fg); font-weight: 600; white-space: nowrap; }
 
-/* Alternar "Com projeção" / "Só dados reais" (21/09/2026, pedido do Dani) */
+/* Alternar "Com projeção" / "Só dados reais" (21/09/2026, pedido do utilizador) */
 .modo-calculo-toggle { display: flex; gap: var(--space-2); margin-top: var(--space-4); }
 .modo-calculo-toggle__btn {
   flex: 1;
@@ -1442,7 +1442,7 @@ input:focus, select:focus { border-color: var(--brass); }
 .modo-calculo-toggle__btn:hover { border-color: var(--brass-light); }
 .modo-calculo-toggle__btn[aria-pressed="true"] { border-color: var(--brass); background: var(--brass-soft); color: var(--accent-text); }
 
-/* Detalhe mês a mês da projeção (21/09/2026, pedido do Dani: poder validar
+/* Detalhe mês a mês da projeção (21/09/2026, pedido do utilizador: poder validar
    e corrigir a estimativa em vez de a receber já feita, sem participação). */
 .detalhe-projecao { display: grid; gap: var(--space-5); }
 .detalhe-pessoa__nome { font-weight: 600; margin-bottom: var(--space-3); }
@@ -1461,7 +1461,7 @@ input:focus, select:focus { border-color: var(--brass); }
 .detalhe-campo__repor { font-size: 0.78rem; background: none; border: none; color: var(--accent-text); cursor: pointer; padding: 0; text-decoration: underline; }
 
 /* min-width:0 nos filhos diretos (25/09/2026, bug real reportado pelo
-   Dani em Safari): um item de grid tem por omissão min-width:auto, ou
+   utilizador em Safari): um item de grid tem por omissão min-width:auto, ou
    seja, nunca encolhe abaixo da largura do seu conteúdo — normalmente
    invisível, mas aqui o filho .desglose-detalhe (linha 8, barras de
    "dedução correspondente") tinha lá dentro barras com width:X% que,
@@ -1523,7 +1523,7 @@ input:focus, select:focus { border-color: var(--brass); }
   background: var(--card);
   display: flex;
 }
-/* 20/10/2026 — BUG real (reportado pelo Dani: "el menu se sobrepone al
+/* 20/10/2026 — BUG real (reportado pelo utilizador: "el menu se sobrepone al
    header"): "bottom", "border-top", "padding" e "z-index" andavam aqui
    em baixo, sem media query — por isso, mesma especificidade que a
    versão de computador (linha ~343) mas a aparecer DEPOIS dela no

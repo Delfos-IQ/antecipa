@@ -4,10 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Antecipa — o seu IRS, um ano antes da hora</title>
-  <meta name="description" content="Antecipa: simulação de IRS alinhada com a fórmula oficial, mês a mês, um ano antes da campanha de entrega." />
+  <meta name="description" content="Antecipa: simulação de IRS mês a mês (Portugal continental, residentes), um ano antes da campanha de entrega." />
   <meta name="theme-color" content="#0B1D3A" />
   <!-- Meta tags próprias do iOS (20/10/2026, auditoria de compatibilidade
-       entre navegadores/Android/iOS, pedida pelo Dani) — o manifest.json
+       entre navegadores/Android/iOS, pedida pelo utilizador) — o manifest.json
        já tinha "display": "standalone" e um conjunto completo de ícones,
        mas o Safari do iOS HISTORICAMENTE não lê o modo de visualização
        do manifest.json ao abrir uma app adicionada ao ecrã principal —
@@ -51,7 +51,7 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" href="../icons/icon-192.png" />
   <link rel="apple-touch-icon" href="../icons/icon-192.png" />
-  <!-- Fraunces (13/10/2026, mockups "premium design" aprovados pelo Dani):
+  <!-- Fraunces (13/10/2026, mockups "premium design" aprovados pelo utilizador):
        usada SÓ na cifra do .resultado-selo__valor — ver --font-result em
        style.css. --font-display/--font-body/--font-mono continuam todos
        em Inter, isto não é uma mudança de tipografia global. -->
@@ -111,7 +111,7 @@
       </button>
     </nav>
 
-    <!-- Aviso de nova versão (25/09/2026, pedido do Dani depois de ver
+    <!-- Aviso de nova versão (25/09/2026, pedido do utilizador depois de ver
          bugs já corrigidos mas ainda por aparecer no seu Safari — ver
          registarServiceWorker() em app.js): escondido por omissão,
          mostrado via JS só quando há mesmo um service worker novo

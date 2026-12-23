@@ -1,7 +1,7 @@
 {
   "name": "Antecipa — o seu IRS, um ano antes da hora",
   "short_name": "Antecipa",
-  "description": "Simulação de IRS alinhada com a fórmula oficial, mês a mês.",
+  "description": "Simulação de IRS mês a mês (Portugal continental, residentes).",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
