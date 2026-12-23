@@ -1,8 +1,9 @@
 // export/pdf-export.js
-// Exportação em PDF, gerada localmente com jsPDF (secção 9). Duas
-// variantes: pessoal (resumida, identidade Antecipa, estilo "nota de
-// liquidação") e para contabilista (técnica, numeração oficial 1→11 com
-// nota de mapeamento, nunca imita o layout da AT).
+// Exportação em PDF gerada localmente com jsPDF autoalojado
+// (app/vendor/), carregado de forma preguiçosa só ao exportar — nunca no
+// arranque. Duas variantes: pessoal (resumida) e para contabilista
+// (técnica, numeração oficial 1→11 com nota de mapeamento; nunca imita
+// o layout da AT).
 
 const NAVY_DEEP = [20, 26, 43];
 const BRASS = [169, 132, 63];
@@ -47,28 +48,60 @@ function carregarBadge() {
   if (!promessaBadge) {
     promessaBadge = new Promise((resolve) => {
       const img = new Image();
-      img.onload = () => resolve(img);
-      // Se a imagem falhar (offline sem cache, caminho inacessível, etc.),
-      // não bloquear a exportação do PDF — só cai para o cabeçalho sem
+      const temporizador = setTimeout(() => resolve(null), 3000);
+      img.onload = () => { clearTimeout(temporizador); resolve(img); };
+      // Se a imagem falhar, não bloquear a exportação — cabeçalho sem
       // símbolo gráfico.
-      img.onerror = () => resolve(null);
+      img.onerror = () => { clearTimeout(temporizador); resolve(null); };
       img.src = CAMINHO_BADGE;
     });
   }
   return promessaBadge;
 }
 
+// jsPDF vendorizado (build UMD autocontido), injetado como script
+// clássico da mesma origem só no momento de exportar.
+const URL_JSPDF = new URL("../vendor/jspdf-4.2.1/jspdf.umd.min.js", import.meta.url);
+let promessaJsPdf = null;
+function carregarJsPdf() {
+  if (globalThis.jspdf?.jsPDF) return Promise.resolve(globalThis.jspdf.jsPDF);
+  if (!promessaJsPdf) {
+    promessaJsPdf = new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = URL_JSPDF.href;
+      script.onload = () => {
+        if (globalThis.jspdf?.jsPDF) resolve(globalThis.jspdf.jsPDF);
+        else reject(new Error("jsPDF local não ficou disponível após o carregamento."));
+      };
+      script.onerror = () => reject(new Error("Não foi possível carregar o gerador de PDF local."));
+      document.head.appendChild(script);
+    }).catch((erro) => {
+      promessaJsPdf = null;
+      throw erro;
+    });
+  }
+  return promessaJsPdf;
+}
+
+// Texto livre (nomes, títulos) saneado e truncado antes de entrar no
+// PDF: sem caracteres de controlo/bidi e sem transbordar a página.
+function textoSeguro(valor, maximo = 120) {
+  return String(valor ?? "")
+    .replace(/[\u0000-\u001F\u007F-\u009F\u200E\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, "")
+    .slice(0, maximo);
+}
+
 function formatarMoeda(v) {
-  return new Intl.NumberFormat("pt-PT", { style: "currency", currency: "EUR" }).format(v ?? 0);
+  const numero = typeof v === "number" && Number.isFinite(v) ? v : 0;
+  return new Intl.NumberFormat("pt-PT", { style: "currency", currency: "EUR" }).format(numero);
 }
 
 function formatarDataHora(d) {
   return new Intl.DateTimeFormat("pt-PT", { dateStyle: "long", timeStyle: "short" }).format(d);
 }
 
-function novoDoc() {
-  if (!window.jspdf) throw new Error("jsPDF não está carregado — verifique a tag <script> em index.html.");
-  const { jsPDF } = window.jspdf;
+async function novoDoc() {
+  const jsPDF = await carregarJsPdf();
   return new jsPDF({ unit: "pt", format: "a4" });
 }
 
@@ -108,9 +141,7 @@ function marcaDagua(doc) {
 
 // Faixa de resultado, estilo "nota de liquidação": fundo tingido a verde
 // (a devolver) ou vermelho (a pagar), valor em destaque logo abaixo do
-// cabeçalho — pedido do utilizador (03/09/2026) para que o PDF pessoal comece
-// pelo mesmo golpe de vista de cor que uma documento de referência anonimizado
-// da AT, antes de qualquer desglose.
+// cabeçalho, antes de qualquer desglose.
 function faixaResultado(doc, { resultado, anoFiscal, percentagemMediaReal }) {
   const aDevolver = resultado.tipo === "a_devolver";
   const corTexto = aDevolver ? DEVOLVER : PAGAR;
@@ -158,7 +189,7 @@ function linhaSujeitos(doc, pessoas, y) {
   doc.text("Sujeitos passivos", 40, y);
   doc.setFont("helvetica", "normal");
   doc.setTextColor(...MUTED);
-  doc.text((pessoas ?? []).map((p) => p.nome).filter(Boolean).join(" e ") || "—", 150, y);
+  doc.text(textoSeguro((pessoas ?? []).map((p) => p.nome).filter(Boolean).join(" e ") || "—", 90), 150, y);
 }
 
 // Desglose resumido, estilo Demonstração de Liquidação (número de linha +
@@ -166,13 +197,9 @@ function linhaSujeitos(doc, pessoas, y) {
 // dos códigos técnicos — a versão completa com referências legais linha a
 // linha continua reservada ao PDF para contabilista.
 //
-// Recebe SEMPRE um array de secções `{titulo, declaracao}` — nunca uma
-// declaração isolada. Corrigido em 21/09/2026 (bug reportado pelo utilizador: "he
-// subido unos recibos y la simulacion sigue igual"): em modo comparação,
-// quando "separada" é a mais vantajosa, este desglose tem de mostrar as DUAS
-// declarações separadas (A e B), cada uma com o nome do titular — nunca a
-// conjunta, que antes aparecia sempre aqui independentemente do regime
-// vencedor, contradizendo o valor em destaque na faixaResultado.
+// Recebe SEMPRE um array de secções `{titulo, declaracao}`: em modo
+// comparação com "separada" mais vantajosa, mostra as duas declarações
+// separadas (A e B) com o nome do titular, nunca a conjunta.
 function desgloseResumido(doc, declaracoes, yInicial) {
   const secoes = (declaracoes ?? []).filter((s) => s?.declaracao?.linhas);
   if (secoes.length === 0) return yInicial;
@@ -207,11 +234,11 @@ function desgloseResumido(doc, declaracoes, yInicial) {
       }
       const valor = linha.total ?? linha.valor ?? 0;
       const valorFormatado =
-        typeof valor === "number"
+        typeof valor === "number" && Number.isFinite(valor)
           ? LINHAS_NAO_MONETARIAS.has(num)
             ? valor.toFixed(2)
             : formatarMoeda(valor)
-          : String(valor);
+          : "—";
 
       doc.setDrawColor(...LINHA_HAIRLINE);
       doc.line(40, y + 6, 555, y + 6);
@@ -255,7 +282,7 @@ function rodape(doc, y) {
 export async function exportarPdfPessoal({ resultado, percentagemMediaReal, household, pessoas, declaracoes, anoFiscal }) {
   const badgeImg = await carregarBadge();
 
-  const doc = novoDoc();
+  const doc = await novoDoc();
   cabecalho(doc, "O seu IRS, um ano antes da hora.", badgeImg);
   faixaResultado(doc, { resultado, anoFiscal, percentagemMediaReal });
 
@@ -271,7 +298,7 @@ export async function exportarPdfPessoal({ resultado, percentagemMediaReal, hous
 export async function exportarPdfContabilista({ declaracoes, anoFiscal, household, pessoas }) {
   const badgeImg = await carregarBadge();
 
-  const doc = novoDoc();
+  const doc = await novoDoc();
   cabecalho(doc, `Simulação técnica — ano fiscal ${anoFiscal}`, badgeImg);
 
   let y = 120;
@@ -286,10 +313,9 @@ export async function exportarPdfContabilista({ declaracoes, anoFiscal, househol
   doc.text("Cada linha indica a equivalência à numeração oficial da Demonstração.", 40, y);
   y += 24;
 
-  // Recebe SEMPRE um array de secções `{titulo, declaracao}` — corrigido em
-  // 21/09/2026 junto com desgloseResumido() (ver comentário acima dessa
-  // função): em modo comparação, quando "separada" é a mais vantajosa, este
-  // PDF tem de mostrar as DUAS declarações separadas, nunca a conjunta.
+  // Recebe SEMPRE um array de secções `{titulo, declaracao}`: em modo
+  // comparação com "separada" mais vantajosa, mostra as duas declarações
+  // separadas, nunca a conjunta.
   const secoes = (declaracoes ?? []).filter((s) => s?.declaracao?.linhas);
   // Ordem explícita: Object.entries ordenaria "6A" fora de sequência (as
   // chaves numéricas do objeto sobem ao topo em JS, ficando "6A" no fim).
@@ -303,7 +329,7 @@ export async function exportarPdfContabilista({ declaracoes, anoFiscal, househol
       doc.setTextColor(...NAVY_DEEP);
       doc.setFont("helvetica", "bold");
       doc.setFontSize(10);
-      doc.text(titulo ?? "", 40, y);
+      doc.text(textoSeguro(titulo ?? ""), 40, y);
       y += 16;
     }
 
@@ -324,11 +350,11 @@ export async function exportarPdfContabilista({ declaracoes, anoFiscal, househol
       doc.setTextColor(...NAVY_DEEP);
       doc.setFont("helvetica", "normal");
       doc.setFontSize(10);
-      doc.text(linha.referenciaLegal ?? "", 70, y);
+      doc.text(textoSeguro(linha.referenciaLegal ?? "", 80), 70, y);
 
       doc.setFont("courier", "normal");
       doc.setTextColor(...NAVY_DEEP);
-      doc.text(typeof valor === "number" ? formatarMoeda(valor) : String(valor), 430, y);
+      doc.text(typeof valor === "number" && Number.isFinite(valor) ? formatarMoeda(valor) : "—", 430, y);
 
       y += 18;
     }
@@ -347,5 +373,5 @@ export async function exportarPdfContabilista({ declaracoes, anoFiscal, househol
   );
 
   marcaDagua(doc);
-  doc.save(`antecipa-simulacao-contabilista-${anoFiscal}.pdf`);
+  doc.save(`antecipa-simulacao-contabilista-${Number.isInteger(anoFiscal) ? anoFiscal : "ano"}.pdf`);
 }
