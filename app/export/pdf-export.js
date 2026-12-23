@@ -108,8 +108,8 @@ function marcaDagua(doc) {
 
 // Faixa de resultado, estilo "nota de liquidação": fundo tingido a verde
 // (a devolver) ou vermelho (a pagar), valor em destaque logo abaixo do
-// cabeçalho — pedido do Dani (03/09/2026) para que o PDF pessoal comece
-// pelo mesmo golpe de vista de cor que uma Demonstração de Liquidação real
+// cabeçalho — pedido do utilizador (03/09/2026) para que o PDF pessoal comece
+// pelo mesmo golpe de vista de cor que uma documento de referência anonimizado
 // da AT, antes de qualquer desglose.
 function faixaResultado(doc, { resultado, anoFiscal, percentagemMediaReal }) {
   const aDevolver = resultado.tipo === "a_devolver";
@@ -134,7 +134,12 @@ function faixaResultado(doc, { resultado, anoFiscal, percentagemMediaReal }) {
   doc.text(formatarMoeda(resultado.valor), 64, 178);
 
   doc.setFontSize(13);
-  doc.text(aDevolver ? "a devolver pelo Estado" : "a pagar ao Estado", 64, 200);
+  doc.text(
+    aDevolver ? "a devolver pelo Estado"
+      : resultado.tipo === "a_pagar" ? "a pagar ao Estado"
+      : resultado.explicacao || "sem valor a pagar nem a devolver",
+    64, 200
+  );
 
   doc.setTextColor(...MUTED);
   doc.setFont("helvetica", "normal");
@@ -162,7 +167,7 @@ function linhaSujeitos(doc, pessoas, y) {
 // linha continua reservada ao PDF para contabilista.
 //
 // Recebe SEMPRE um array de secções `{titulo, declaracao}` — nunca uma
-// declaração isolada. Corrigido em 21/09/2026 (bug reportado pelo Dani: "he
+// declaração isolada. Corrigido em 21/09/2026 (bug reportado pelo utilizador: "he
 // subido unos recibos y la simulacion sigue igual"): em modo comparação,
 // quando "separada" é a mais vantajosa, este desglose tem de mostrar as DUAS
 // declarações separadas (A e B), cada uma com o nome do titular — nunca a
