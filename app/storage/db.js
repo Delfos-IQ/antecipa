@@ -151,7 +151,7 @@ export async function removeDependente(id) {
 }
 
 // Ascendentes a cargo (art.º 78º-A CIRS) — NOVO (04/09/2026, pedido do
-// Dani a partir do folheto oficial de deduções da AT). Mesma forma que
+// utilizador a partir do folheto oficial de deduções da AT). Mesma forma que
 // dependentes: um registo por ascendente, com `nome` e `deficiencia`
 // (boolean, para a dedução extra do art.º 87º — ver engine/calculo-irs.js).
 // O requisito legal de rendimento do ascendente (não pode exceder a
@@ -241,8 +241,8 @@ export async function getDeducoesColeta(anoFiscal, pessoaId = "household") {
     saudeDependentes: 0,
     educacao: 0,
     educacaoDependentes: 0,
-    // *PorPessoa (20/10/2026, pedido do Dani: ecrã de Deduções por pessoa,
-    // como o e-Fatura real — "yo tengo mi e-factura y vera el suyo...
+    // *PorPessoa (20/10/2026, pedido do utilizador: ecrã de Deduções por pessoa,
+    // como o e-Fatura real — "yo tengo mi e-factura y segundo titular el suyo...
     // luego los niños el suyo"): substituem os pares própria/dependentes
     // acima por um mapa pessoaId→valor, uma entrada por titular E por
     // dependente (não só um total lumped dos filhos todos juntos) — ver
@@ -257,6 +257,15 @@ export async function getDeducoesColeta(anoFiscal, pessoaId = "household") {
     exigenciaFaturaReparacaoAutomovelPorPessoa: {},
     exigenciaFaturaPassesMensaisPorPessoa: {},
     exigenciaFaturaOutrasPorPessoa: {},
+    exigenciaFaturaImprensaPorPessoa: {},
+    exigenciaFaturaMedicamentosVeterinariosPorPessoa: {},
+    exigenciaFaturaDesportoPorPessoa: {},
+    exigenciaFaturaCulturaPorPessoa: {},
+    rendasHabitacao: 0,
+    jurosHabitacaoPre2012: 0,
+    pensoesAlimentos: 0,
+    encargosLaresColaterais: 0,
+    rendimentoManualPorPessoa: {},
     // ppr (legado): campo único do agregado, substituído por pprPorPessoa
     // abaixo (24/09/2026 — o teto legal é por titular, não do agregado).
     // Mantido só para dados antigos ainda por migrar — ver comentário em
@@ -358,7 +367,7 @@ export async function exportarTudo() {
 // Importa um ficheiro gerado por exportarTudo() — pensado sobretudo para
 // mover os dados reais entre navegadores/dispositivos (ex.: Safari → outro
 // browser), já que a app é 100% local por desenho e nunca sincroniza
-// sozinha (21/09/2026, pedido do Dani). SUBSTITUI tudo o que já estiver
+// sozinha (21/09/2026, pedido do utilizador). SUBSTITUI tudo o que já estiver
 // gravado neste dispositivo (limpa cada store antes de repor os registos
 // do ficheiro) — nunca junta ou faz merge, para não misturar dois
 // históricos diferentes em silêncio. `keyPath` de cada store é respeitado
