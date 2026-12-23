@@ -1,13 +1,19 @@
 {
   "name": "antecipa",
-  "version": "0.2.0",
+  "version": "2.80.0",
   "private": true,
   "description": "O seu IRS, um ano antes da hora. PWA de simulação de IRS português.",
   "type": "module",
   "scripts": {
-    "serve": "python3 -m http.server 8000"
+    "serve": "python3 -m http.server 8000",
+    "test": "node app/tests/test-engine.mjs && node app/tests/test-seguranca.mjs",
+    "check": "node scripts/verificar.mjs"
+  },
+  "dependencies": {
+    "jspdf": "4.2.1",
+    "pdfjs-dist": "6.5.438"
   },
   "engines": {
-    "node": ">=22.22.2"
+    "node": ">=22.13.0"
   }
 }
