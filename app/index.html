@@ -6,7 +6,7 @@
   <title>Antecipa — o seu IRS, um ano antes da hora</title>
   <meta name="description" content="Antecipa: simulação de IRS mês a mês (Portugal continental, residentes), um ano antes da campanha de entrega." />
   <meta name="theme-color" content="#0B1D3A" />
-  <!-- Meta tags próprias do iOS (20/10/2026, auditoria de compatibilidade
+  <!-- Meta tags próprias do iOS
        entre navegadores/Android/iOS, pedida pelo utilizador) — o manifest.json
        já tinha "display": "standalone" e um conjunto completo de ícones,
        mas o Safari do iOS HISTORICAMENTE não lê o modo de visualização
@@ -20,7 +20,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Antecipa" />
-  <!-- color-scheme (20/10/2026, mesma auditoria): sem isto, os controlos
+  <!-- color-scheme: sem isto, os controlos
        NATIVOS do navegador (setas do <select>, scrollbars, etc.) ficam
        sempre no estilo claro, mesmo com o resto da app já em modo
        escuro (ver @media (prefers-color-scheme: dark) em style.css) —
@@ -29,20 +29,15 @@
        navegador escolher sozinho conforme prefers-color-scheme, tal
        como a app já faz para o resto das cores. -->
   <meta name="color-scheme" content="light dark" />
-  <!-- Content-Security-Policy: reforço recomendado pela auditoria de
-       segurança de 04/09/2026 (v2.32 já corrigiu o XSS real encontrado
-       nessa auditoria; esta política é defesa em profundidade extra,
-       caso alguma sanitização futura falhe). cdnjs.cloudflare.com está
-       na lista branca só porque é de onde vêm jsPDF (script clássico) e
-       pdf.js (import dinâmico + worker) — ver app/parsers/pdf-text.js e
-       o <script> de jsPDF mais abaixo. fonts.googleapis.com/fonts.gstatic.com
-       adicionados em 13/10/2026 só para a Fraunces (ver --font-result em
-       style.css) — googleapis.com serve o CSS do @font-face (por isso
-       style-src), gstatic.com serve o ficheiro da fonte em si (por isso
-       font-src). Sem 'unsafe-inline' em nenhuma diretiva: todo o JS/CSS
-       da app vive em ficheiros próprios. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdnjs.cloudflare.com; worker-src 'self' https://cdnjs.cloudflare.com; style-src 'self' https://fonts.googleapis.com; img-src 'self' data:; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://cdnjs.cloudflare.com; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none';" />
-  <!-- tema-early.js (20/10/2026, botão de alternar tema — ver
+  <!-- Content-Security-Policy: tudo da mesma origem (dependências
+       autoalojadas em vendor/, fontes do sistema). Sem unsafe-inline/
+       unsafe-eval em scripts; style-src-attr transitório porque a UI
+       ainda usa atributos style inline. frame-ancestors em meta é
+       ignorado pelos browsers — a mitigação é seguranca-frame.js. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'; media-src 'none'; upgrade-insecure-requests" />
+  <meta name="referrer" content="no-referrer" />
+  <script src="seguranca-frame.js"></script>
+  <!-- tema-early.js (botão de alternar tema — ver
        assets/tema-early.js para a explicação completa): <script>
        clássico, carregado antes do stylesheet para correr antes da 1ª
        pintura e evitar o "flash" do tema errado. Partilhado com a
@@ -51,11 +46,6 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" href="../icons/icon-192.png" />
   <link rel="apple-touch-icon" href="../icons/icon-192.png" />
-  <!-- Fraunces (13/10/2026, mockups "premium design" aprovados pelo utilizador):
-       usada SÓ na cifra do .resultado-selo__valor — ver --font-result em
-       style.css. --font-display/--font-body/--font-mono continuam todos
-       em Inter, isto não é uma mudança de tipografia global. -->
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;1,9..144,500&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -72,7 +62,7 @@
           <img class="brand-mark" src="../assets/mark-badge.png" alt="" width="44" height="44" />
           <span class="brand-wordmark">antecipa</span>
         </a>
-        <!-- Botão de alternar tema (20/10/2026) — ver index.html (landing)
+        <!-- Botão de alternar tema — ver index.html (landing)
              e app/style.css para a explicação completa. -->
         <button type="button" class="tema-toggle" data-toggle-tema aria-pressed="false" aria-label="Mudar para modo escuro">
           <svg class="tema-toggle__icone tema-toggle__icone--lua" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></svg>
@@ -86,7 +76,10 @@
       <span id="legal-banner-texto"></span>
     </div>
 
-    <main class="app-main" id="main-view" aria-live="polite"></main>
+    <main class="app-main" id="main-view" aria-live="polite">
+      <p class="muted">A carregar…</p>
+      <noscript><p>Esta aplicação precisa de JavaScript ativo para funcionar. Os seus dados ficam neste dispositivo.</p></noscript>
+    </main>
 
     <nav class="bottom-nav" id="bottom-nav" hidden>
       <button class="bottom-nav__item" data-rota="acumulado">
@@ -111,9 +104,8 @@
       </button>
     </nav>
 
-    <!-- Aviso de nova versão (25/09/2026, pedido do utilizador depois de ver
-         bugs já corrigidos mas ainda por aparecer no seu Safari — ver
-         registarServiceWorker() em app.js): escondido por omissão,
+    <!-- Aviso de nova versão (ver registarServiceWorker() em app.js):
+         escondido por omissão,
          mostrado via JS só quando há mesmo um service worker novo
          pronto (nunca na primeira instalação). O botão limita-se a
          recarregar a página — o service worker novo já está ativo
@@ -125,26 +117,8 @@
     </div>
   </div>
 
-  <!-- Libs externas — só para parsing de PDF e exportação de PDF.
-       pdf.js deixou de publicar um build UMD a partir da v4 (só .mjs),
-       por isso é carregado como módulo ES dentro de parsers/pdf-text.js
-       (import() dinâmico), não aqui. jsPDF ainda publica UMD e continua
-       a carregar-se assim, expondo window.jspdf.
-       integrity: recomendado pela auditoria de 04/09/2026, adicionado
-       24/09/2026. O hash foi calculado a partir do pacote jspdf@2.5.1
-       descarregado do registo oficial do npm (integridade do próprio
-       .tgz confirmada contra o sha512 publicado pelo registo — não foi
-       possível descarregar diretamente de cdnjs.cloudflare.com nesta
-       sessão, a rede do sandbox bloqueou-o), assumindo que o cdnjs
-       espelha o ficheiro dist/ do npm sem modificações (comportamento
-       documentado do pipeline de atualização automática do cdnjs a
-       partir do npm). Se a exportação de PDF parar de funcionar depois
-       deste deploy, o mais provável é este hash — confirmar comparando
-       contra o que https://cdnjs.com/libraries/jspdf/2.5.1 mostra num
-       browser sem as restrições deste sandbox. -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"
-    integrity="sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk"
-    crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <!-- Sem scripts de terceiros: pdf.js e jsPDF vivem em vendor/ e são
+       carregados de forma preguiçosa pelos módulos que os usam. -->
 
   <script type="module" src="app.js"></script>
   <script type="module" src="../assets/tema.js"></script>

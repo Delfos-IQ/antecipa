@@ -7,7 +7,7 @@
    Mobile-first: o layout base é telemóvel; expande-se para tablet/desktop.
    ============================================================ */
 
-@import url("https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400;1,500&display=swap");
+/* Tipografia do sistema: sem fontes de terceiros nem pedidos externos. */
 
 :root {
   /* Paleta e tipografia atualizadas — ver BRAND.md. Os nomes das
@@ -70,15 +70,15 @@
      os usos como fundo. */
   --accent-text: var(--brass);
 
-  --font-display: "Inter", system-ui, sans-serif;
-  --font-body: "Inter", system-ui, sans-serif;
-  --font-mono: "Inter", system-ui, sans-serif;
+  --font-display: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-body: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
   /* --font-result (13/10/2026, mockups "premium design" aprovados pelo
      utilizador): usada SÓ na cifra do .resultado-selo__valor — uma serifa
      separada para destacar o único número que o utilizador vem à app
      ver, não uma mudança de tipografia global. --font-display/--font-body/
      --font-mono continuam todos em Inter. */
-  --font-result: "Fraunces", serif;
+  --font-result: Georgia, "Times New Roman", Times, serif;
 
   --radius: 14px;
   --radius-sm: 8px;
@@ -1604,4 +1604,37 @@ input:focus, select:focus { border-color: var(--brass); }
 
 @media (prefers-reduced-motion: reduce) {
   * { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
+}
+
+/* v2.80 — acessibilidade, erros, diálogos e estados (acrescentado no fim;
+   não altera fontes nem o @import, tratados pela camada de segurança) */
+.sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.campo-erro{color:var(--pagar,#b00020);font-size:.88rem;margin-top:4px;font-weight:600}
+input[aria-invalid="true"],select[aria-invalid="true"]{border-color:var(--pagar,#b00020)!important;outline:2px solid color-mix(in srgb,var(--pagar,#b00020) 35%,transparent)}
+.field-label{display:block;font-weight:600;margin-bottom:4px}
+.autosave-estado{font-size:.85rem;color:var(--muted,#555);min-height:1.2em;margin:4px 0}
+.autosave-estado[data-estado="erro"]{color:var(--pagar,#b00020);font-weight:700}
+.toast-aviso{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:80;display:flex;gap:8px;align-items:center;max-width:min(94vw,560px);padding:12px 16px;border-radius:12px;background:var(--navy,#0b1d3a);color:#fff;box-shadow:0 10px 30px rgba(0,0,0,.35);font-size:.95rem}
+.toast-aviso .btn{color:#fff;min-height:44px}
+.dialogo-overlay{position:fixed;inset:0;background:rgba(20,26,43,.55);display:flex;align-items:center;justify-content:center;z-index:70;padding:var(--space-3,12px)}
+.dialogo-confirmacao{width:100%;max-width:520px;max-height:92vh;overflow:auto}
+.dialogo-confirmacao__corpo{line-height:1.55}
+.btn-perigo{background:var(--pagar,#b00020);color:#fff}
+.estado-arranque{max-width:640px;margin:8vh auto;padding:24px;line-height:1.6}
+.estado-arranque__titulo{font-size:1.6rem;font-weight:700}
+.estado-arranque ol{padding-left:1.4rem}
+.aviso-confirmacao{border:1px solid var(--brass,#9a7b2d);border-radius:10px;padding:10px 14px;margin:10px 0;line-height:1.5}
+.confirmacao-painel{width:100%;max-width:min(1280px,96vw);max-height:92vh;overflow:auto;border-radius:16px;padding:var(--space-5,20px);display:flex;flex-wrap:wrap;gap:var(--space-5,20px)}
+.confirmacao-coluna{flex:1 1 320px;min-width:min(280px,100%)}
+.confirmacao-painel .previa-pdf{flex:2 1 420px;min-width:min(360px,100%)}
+.confirmacao-acoes{position:sticky;bottom:0;background:inherit;padding:10px 0}
+.onboarding__progresso-texto{font-size:.9rem;color:var(--muted,#555);margin-bottom:6px}
+.proxima-acao{margin:16px 0}
+.metric-tile__label{color:#fff!important}
+.btn,.pessoa-tab,.dedu-pessoa-tab,.mes-item__header,.bottom-nav__item{min-height:44px}
+input,select,textarea{min-height:44px}
+:focus-visible{outline:3px solid var(--brass,#9a7b2d);outline-offset:2px}
+@media (max-width:420px){
+  .confirmacao-painel{padding:14px}
+  .toast-aviso{bottom:calc(76px + env(safe-area-inset-bottom,0px));width:94vw}
 }
