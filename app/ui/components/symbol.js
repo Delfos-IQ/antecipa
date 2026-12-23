@@ -1,5 +1,5 @@
 // ui/components/symbol.js
-// Símbolo de marca — o logotipo fornecido pelo Dani (documento fiscal
+// Símbolo de marca — o logotipo fornecido pelo utilizador (documento fiscal
 // "IRS" sobre uma calculadora, ladeado por dois arcos que sugerem
 // "antecipação"). A partir desta versão usa-se diretamente a arte
 // original (assets/mark.png), não uma recriação vetorial — ver

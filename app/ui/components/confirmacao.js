@@ -224,7 +224,7 @@ async function montarPreviaPdf(container, ficheiro) {
 }
 
 // Seletor de titular — obrigatório sempre que o agregado tem mais do que
-// uma pessoa (03/09/2026: um recibo de Vera ficou associado a Daniel
+// uma pessoa (03/09/2026: um recibo de segundo titular ficou associado a utilizadorel
 // porque a tab ativa no momento do upload não era necessariamente a da
 // pessoa certa). Pré-selecionado com quem estava ativo, mas sempre visível
 // e editável, para nunca depender só de "qual tab estava aberta".
