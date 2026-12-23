@@ -1,6 +1,6 @@
 // data/versao.js — histórico de versões visível ao utilizador, em Perfil.
 //
-// Pedido do Dani (03/09/2026, inicialmente adiado a seu pedido — "Tarea
+// Pedido do utilizador (03/09/2026, inicialmente adiado a seu pedido — "Tarea
 // pendiente (no lo tocamos aun)" — e retomado depois): "Algo simple, sin
 // demasiados detalles. Que me ayude a saber en que version estamos y las
 // que vamos colocando."
@@ -12,10 +12,11 @@
 // mantidos em sincronia à mão, um a seguir ao outro. Manter cada resumo a
 // uma linha curta, sem detalhes técnicos — isto é para o utilizador
 // confirmar "estou na versão mais recente?", não um changelog técnico.
-export const VERSAO_ATUAL = "2.78";
+export const VERSAO_ATUAL = "2.79";
 
 // Mais recente primeiro.
 export const HISTORICO_VERSOES = [
+  { versao: "2.79", resumo: "Correções fiscais P0 (auditoria dez/2026): escalões 2026, quociente familiar, mínimo de existência, monoparental, limite global, habitação, PPR por idade, lares, Categoria B, benefício municipal e mínimos do art.º 95.º; âmbito continental/residentes visível" },
   { versao: "2.78", resumo: "Novo: botão para alternar entre modo claro e escuro, no cabeçalho — tanto na app como na página pública. A escolha fica guardada e é a mesma nos dois sítios" },
   { versao: "2.77", resumo: "Modo escuro redesenhado: paleta quase preta e quente com dourado/latão como único acento, em vez do azul de antes — mais sóbrio e com mais presença. Perfil reorganizado em cartões com ícone próprio por secção (Agregado, Dependentes, Ascendentes, Ano fiscal, Dados, Navegação), com uma pequena animação ao entrar e ao passar o rato" },
   { versao: "2.76", resumo: "Correção importante: no computador, o menu lateral por vezes sobrepunha-se ao cabeçalho — corrigido. Logótipo do computador reduzido (tinha ficado grande demais na v2.74). Os cartões de \"Oportunidades de poupança\", na Simulação, passam a aparecer dois a dois lado a lado; os botões por baixo (exportar PDF, ver detalhe) ganham mais destaque visual" },
@@ -36,9 +37,9 @@ export const HISTORICO_VERSOES = [
   { versao: "2.61", resumo: "Correção: os cartões de Perfil e Deduções passam a alinhar com o resto da app (antes acabavam numa borda diferente); mais margem à volta do texto dentro de cada cartão" },
   { versao: "2.60", resumo: "O cartão de Perfil e Deduções ficou bem mais largo em monitores grandes — menos margens brancas, mais espaço para o conteúdo" },
   { versao: "2.59", resumo: "O cartão único de Perfil e Deduções ficou mais largo — mais espaço à volta do texto, mais fácil de ler" },
-  { versao: "2.58", resumo: "Perfil e Deduções voltam a uma única coluna (pedido do Dani — as tentativas de 2/3 colunas cortavam demasiado o texto); o resto da app continua a aproveitar o ecrã largo" },
+  { versao: "2.58", resumo: "Perfil e Deduções voltam a uma única coluna (pedido do utilizador — as tentativas de 2/3 colunas cortavam demasiado o texto); o resto da app continua a aproveitar o ecrã largo" },
   { versao: "2.57", resumo: "Correção importante: os gráficos de barras do Dashboard (rendimento por mês, IRS acumulado) ficavam invisíveis em Safari, mesmo com dados reais — bug de CSS específico do Safari, agora corrigido" },
-  { versao: "2.56", resumo: "Correção: em monitores grandes (confirmado pelo Dani), a app ainda deixava quase metade do ecrã em margens brancas — o conteúdo agora usa muito mais largura, em todos os ecrãs" },
+  { versao: "2.56", resumo: "Correção: em monitores grandes (confirmado pelo utilizador), a app ainda deixava quase metade do ecrã em margens brancas — o conteúdo agora usa muito mais largura, em todos os ecrãs" },
   { versao: "2.55", resumo: "Correção: a grelha de 2 colunas de Perfil/Deduções (v2.54) deixava vazios grandes quando um cartão era muito mais curto que o vizinho — agora é um mosaico que se ajusta à altura real de cada cartão" },
   { versao: "2.54", resumo: "Correção: em ecrãs de computador largos, Perfil e Deduções ficavam numa coluna estreita ao centro — agora os cartões usam melhor o espaço" },
   { versao: "2.53", resumo: "Novo: dedução de encargos com lares (art.º 84º CIRS), por pessoa, em Perfil; correção de um bug real no limite agregado de deduções" },

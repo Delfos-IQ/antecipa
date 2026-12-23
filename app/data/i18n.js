@@ -17,7 +17,7 @@ export const pt = {
       // a linha, não uma média redonda. Valor: os dados nunca saem do
       // dispositivo.
       promessa:
-        "Achamos que ninguém devia descobrir o que deve ao Estado só em abril. Por isso replicamos a fórmula oficial do IRS, linha a linha — nunca uma média — e os seus dados nunca saem deste dispositivo.",
+        "Achamos que ninguém devia descobrir o que deve ao Estado só em abril. Por isso simulamos o seu IRS mês a mês, com a conta aberta — e os seus dados nunca saem deste dispositivo.",
       cta: "Começar",
     },
     privacidade: {
@@ -25,7 +25,7 @@ export const pt = {
       corpo:
         "Tudo o que carregar — talões, recibos verdes, valores — fica guardado apenas neste dispositivo. Nada é enviado para servidores externos, exceto se decidir exportar um PDF e partilhá-lo você mesmo.",
       // Checkbox de confirmação obrigatória — pedido de revisão de
-      // 03/09/2026 (Dani: "os disclaimers bem claros e que não se possam
+      // 03/09/2026 (utilizador: "os disclaimers bem claros e que não se possam
       // obviar"). Antes disto o botão "Entendido" já vinha sempre ativo;
       // agora só avança depois de marcar esta caixa, para garantir que o
       // aviso legal (não substitui a declaração oficial nem aconselhamento
@@ -131,7 +131,7 @@ export const pt = {
 
     // Alternar entre incluir a projeção dos meses em falta ou olhar só
     // para os meses com documento real carregado — NOVO (21/09/2026, a
-    // pedido do Dani: "como sé que es la mejor proyección si yo no
+    // pedido do utilizador: "como sé que es la mejor proyección si yo no
     // participo"). Ver ui/ventana-14.js, `modoCalculo`.
     modoCalculoTitulo: "O que contar nesta simulação",
     modoCalculoProjetado: "Com projeção",
@@ -151,7 +151,7 @@ export const pt = {
     // "Vencimento bruto", não "Remuneração base" — tem de bater certo com
     // o nome usado nos meses reais (ver engine/projecao.js, 21/09/2026).
     detalheCampoBase: "Vencimento bruto",
-    // Editável desde 22/09/2026 (pedido do Dani) — deixou de "seguir
+    // Editável desde 22/09/2026 (pedido do utilizador) — deixou de "seguir
     // sempre o último valor real" sem alternativa: quem tem o subsídio
     // pago por duodécimos (já embutido no vencimento mensal) precisa de
     // poder pôr isto a 0€, e quem sai da empresa antes do pagamento
@@ -167,7 +167,14 @@ export const pt = {
     // engine/projecao.js e ui/ventana-14.js, renderDetalheMes.
     detalheSemDescontosCatA: "Sem nenhum desconto observado nos meses reais (0% de taxa efetiva) — nada estimado aqui.",
     vazioTitulo: "Ainda não há nada para simular",
-    vazioCorpo: "Carregue o primeiro talão ou recibo verde num dos meses para o Antecipa começar a calcular o seu IRS.",
+    vazioCorpo: "Carregue o primeiro talão ou recibo verde num dos meses — ou indique rendimentos anuais manuais em Deduções — para o Antecipa começar a calcular o seu IRS.",
+    ambitoTitulo: "Âmbito desta simulação",
+    ambitoCorpo:
+      "Portugal continental, residentes fiscais. Não cobre Madeira/Açores, pensões (Categoria H), rendimentos prediais (Categoria F), rendimentos do estrangeiro, regimes especiais, não residentes nem contabilidade organizada da Categoria B. É uma simulação orientativa, não uma réplica exata da liquidação da AT.",
+    avisosTitulo: "Avisos desta simulação",
+    semCobrancaMinimo: "Sem cobrança (mínimo legal)",
+    semReembolsoMinimo: "Sem reembolso (mínimo legal)",
+    semValor: "Sem valor a pagar nem a devolver",
     vazioCta: "Carregar o primeiro documento",
     verCalculoCompleto: "Ver cálculo completo",
     fecharCalculoCompleto: "Fechar cálculo completo",
@@ -264,7 +271,7 @@ export const pt = {
     // quociente familiar (ver nota em guardaPartilhadaAjuda, abaixo) — só a
     // dedução fixa à coleta.
     dependentesCorpo:
-      "Cada dependente dá direito a uma dedução à coleta (art.º 78º-A CIRS) — o valor exato depende da idade a 31 de dezembro e de ser o 1º dependente ou não. Não afeta o quociente familiar (esse acréscimo foi revogado em 2016).",
+      "Cada dependente elegível dá direito a uma dedução à coleta (art.º 78º-A CIRS) e conta para o quociente familiar (art.º 69.º). O valor depende da idade a 31 de dezembro. Dependente adulto (mais de 25 anos) ou com rendimento próprio elevado pode deixar de ser elegível.",
     dependenteNomePlaceholder: "Nome",
     dataNascimentoLabel: "Data de nascimento",
     guardaPartilhada: "Guarda partilhada",
@@ -273,7 +280,7 @@ export const pt = {
     // revogado em 2016) — só a dedução fixa à coleta (art.º 78º-A) é
     // dividida a meio. Ver comentário em engine/calculo-irs.js,
     // calcularQuocienteFamiliar.
-    guardaPartilhadaAjuda: "A dedução deste dependente à coleta fica dividida a meio entre os dois sujeitos passivos (art.º 78º-A CIRS). O quociente familiar em si não muda com a guarda partilhada.",
+    guardaPartilhadaAjuda: "Residência alternada/guarda partilhada: a dedução fixa deste dependente fica dividida a meio. Confirme o regime comunicado à AT (percentagem de despesas e residência).",
     deducaoDependenteLabel: "Dedução deste dependente",
     remover: "Remover",
     idadeEm: "Idade em",
@@ -281,7 +288,7 @@ export const pt = {
     semDataNascimento: "Sem data de nascimento — aplicado o valor base, sem majoração por idade.",
     semDependentes: "Ainda sem dependentes registados.",
     adicionarDependente: "+ Adicionar dependente",
-    // Deficiência (art.º 87º CIRS) — NOVO (04/09/2026, a pedido do Dani a
+    // Deficiência (art.º 87º CIRS) — NOVO (04/09/2026, a pedido do utilizador a
     // partir do folheto oficial de deduções da AT). Checkbox em pessoas e
     // dependentes; "incapacidade ≥90%" só aparece quando "deficiência" já
     // está marcado, para não sugerir que se pode ter uma sem a outra.
@@ -294,12 +301,12 @@ export const pt = {
     quotizacaoOrdemAjuda: "Só se pertencer a uma ordem profissional (ex.: Ordem dos Enfermeiros, Ordem dos Médicos, Ordem dos Engenheiros) e pagar essa quotização diretamente — não é a mesma coisa que a ADSE nem a quotização sindical, e normalmente não aparece no talão de vencimento. Eleva o teto da dedução específica de Categoria A (art.º 25º/4 CIRS). Deixe em branco se não se aplicar.",
 
     // Encargos com lares (art.º 84º CIRS) — NOVO (24/09/2026, pedido do
-    // Dani). Ver o texto legal completo citado em data/legislacao-2026.js.
+    // utilizador). Ver o texto legal completo citado em data/legislacao-2026.js.
     encargosLarLabel: "Encargos anuais com lar/apoio domiciliário (€)",
-    encargosLarAjuda: "Apoio domiciliário, lar ou instituição de apoio à terceira idade — para esta pessoa. 25% do valor, até 403,75€ por pessoa (não por quem paga) — se mais do que um contribuinte pagar pela mesma pessoa, o teto de 403,75€ é partilhado entre eles, não duplicado. Deixe em branco se não se aplicar.",
+    encargosLarAjuda: "Apoio domiciliário, lar ou instituição de apoio à terceira idade — para esta pessoa. Dedução de 25%, com teto único de 403,75€ por agregado (não por beneficiário). Confirme o requisito de rendimento do beneficiário. Deixe em branco se não se aplicar.",
     deducaoLaresLabel: "Dedução (lares)",
 
-    // IRS Jovem (art.º 12º-B CIRS) — NOVO (24/09/2026, pedido do Dani).
+    // IRS Jovem (art.º 12º-B CIRS) — NOVO (24/09/2026, pedido do utilizador).
     // Ver o texto legal completo citado em data/legislacao-2026.js.
     irsJovemLabel: "Beneficia do regime IRS Jovem",
     irsJovemAjuda: "Isenção parcial de IRS para quem tem até 35 anos, nos primeiros 10 anos com rendimentos das categorias A (trabalho por conta de outrem) ou B (recibos verdes). Precisa de a ter assinalado na própria declaração de IRS (Modelo 3) para valer perante a AT — isto é só a simulação.",
@@ -314,11 +321,25 @@ export const pt = {
       servicosGeral: "Prestação de serviços (geral)",
       tabelaAnexa151: "Atividade da tabela do art.º 151º (ex.: medicina, enfermagem, engenharia, advocacia...)",
       vendaMercadorias: "Venda de mercadorias / produtos, restauração ou alojamento",
-      propriedadeIntelectual: "Propriedade intelectual/industrial",
+      propriedadeIntelectual: "Propriedade intelectual/industrial / mineração de criptoativos",
+      subsidiosNaoExploracao: "Subsídios não destinados à exploração (coeficiente 0,30)",
+      subsidiosExploracaoOutros: "Subsídios à exploração e outros rendimentos B (coeficiente 0,10)",
+      alojamentoLocalContencao: "Alojamento local em zona de contenção (coeficiente 0,50)",
+      servicosEntidadeRelacionada: "Serviços a entidade relacionada/participação qualificada (coeficiente 1,00)",
     },
+    despesasComprovadasBLabel: "Despesas comprovadas da atividade B (€/ano)",
+    despesasComprovadasBAjuda: "Para coeficientes 0,75/0,35: se as despesas comprovadas ligadas à atividade forem inferiores a 15% do rendimento bruto de serviços, a diferença acresce ao rendimento coletável. Indique o total anual comprovado (faturas da atividade).",
+    contribuicoesSsBLabel: "Contribuições obrigatórias SS da atividade B (€/ano)",
+    contribuicoesSsBAjuda: "Para coeficientes 0,75/0,35, só a parte que excede 10% do rendimento bruto B deduz ao coletável. Deixe em branco se não se aplicar.",
+    dependenteRendimentoLabel: "Rendimento próprio anual do dependente (€)",
+    dependenteRendimentoAjuda: "Dependente adulto com rendimento próprio acima do limite legal deixa de ser elegível. Deixe em branco se não tiver rendimentos.",
+    residenciaAlternada: "Residência alternada",
+    incapazTrabalhar: "Incapaz de trabalhar/prover ao sustento",
+    comunhaoHabitacao: "Vive em comunhão de habitação consigo",
+    rendimentoDentroLimite: "Rendimento não excede a pensão mínima do regime geral",
     ascendentesTitulo: "Ascendentes a cargo",
     ascendentesCorpo:
-      "Pais, avós ou outros ascendentes que vivam consigo e cujo rendimento não exceda a pensão mínima do regime geral dão direito a uma dedução à coleta (art.º 78º-A CIRS) — 635€ se for o único ascendente do agregado, ou 525€ cada se houver mais do que um. A app não verifica o requisito de rendimento — confirme que qualifica antes de registar.",
+      "Pais, avós ou outros ascendentes em comunhão de habitação e com rendimento até à pensão mínima do regime geral: 635€ se for o único ascendente elegível, 525€ cada se houver mais. Assinale as duas condições em cada ascendente; sem confirmação, a simulação assume-as cumpridas e avisa.",
     ascendenteNomePlaceholder: "Nome",
     semAscendentes: "Ainda sem ascendentes registados.",
     adicionarAscendente: "+ Adicionar ascendente",
@@ -342,7 +363,7 @@ export const pt = {
       "Todos os dados ficam só no seu dispositivo. Recomendamos exportar um backup antes de limpar qualquer coisa.",
     revisaoFiscalPrefixo: "Dados fiscais revistos em",
     revisaoFiscalProxima: "próxima revisão prevista",
-    copyrightTexto: "Daniel Lanzas — Antecipa, simulador de IRS — todos os direitos reservados.",
+    copyrightTexto: "utilizadorel Lanzas — Antecipa, simulador de IRS — todos os direitos reservados.",
     // Histórico de versões (03/09/2026) — pedido simples do utilizador
     // para saber se está na versão mais recente, sem detalhes técnicos.
     versaoAtualPrefixo: "Versão",
@@ -365,7 +386,7 @@ export const pt = {
 
     deducoesTitulo: "Deduções e outros rendimentos",
     deducoesCorpo:
-      "Valores anuais do agregado que aproximam a simulação da Demonstração de Liquidação real. Pode deixar em branco o que não se aplicar — não é preciso preencher tudo.",
+      "Valores anuais do agregado que aproximam a simulação da documento de referência anonimizado. Pode deixar em branco o que não se aplicar — não é preciso preencher tudo.",
     deducoesGuardar: "Os valores ficam gravados automaticamente ao sair de cada campo.",
     // Barra de progresso "dedução correspondente" por categoria
     // (22/09/2026) — mesma ideia do Portal das Finanças/e-Fatura, mas
@@ -423,8 +444,12 @@ export const pt = {
         saudeDependentes: { label: "Despesas de saúde dos dependentes", hint: "Consultas, dentista, vacinas, farmácia — faturas emitidas com o NIF de um dependente também contam. Soma-se à mesma base e ao mesmo teto acima, não é um plafond à parte." },
         educacao: { label: "Despesas de educação", hint: "Propinas, livros, material escolar. Dedução de 30%, até 800€ (mais nas regiões do interior)." },
         educacaoDependentes: { label: "Despesas de educação dos dependentes", hint: "Propinas, material escolar, comparticipação de comedor escolar — faturas emitidas com o NIF de um dependente também contam. Soma-se à mesma base e ao mesmo teto acima, não é um plafond à parte." },
-        ppr: { label: "Entregas para PPR", hint: "Valor entregue no ano para um Plano Poupança-Reforma, por titular. Dedução de 20%, até 300-400€ por titular conforme a idade — cada um tem o seu próprio teto, não é um valor partilhado do casal." },
-        habitacao: { label: "Renda ou juros de crédito habitação", hint: "Renda de casa própria e permanente, ou juros de crédito à habitação contraído até 2011. Dedução de 15%." },
+        ppr: { label: "Entregas para PPR", hint: "Valor entregue no ano para um Plano Poupança-Reforma, por titular. Dedução de 20%, até 300-400€ por titular conforme a idade a 31 de dezembro (pressuposto) — cada um tem o seu próprio teto, não é um valor partilhado do casal." },
+        rendasHabitacao: { label: "Rendas de habitação permanente (€/ano)", hint: "Renda de casa própria e permanente (contrato RAU/NRAU ou direito real duradouro), líquida de subsídios. Dedução de 15%, teto geral 900€ em 2026 (reforçado até 1.050€ para baixos rendimentos, com transição estimada). Não acumula com juros." },
+        jurosHabitacaoPre2012: { label: "Juros de crédito habitação anterior a 2012 (€/ano)", hint: "Só contratos celebrados até 31/12/2011, habitação própria e permanente. Dedução de 15%, teto 296€ (reforçado até 450€ para baixos rendimentos). Não acumula com rendas — aplica-se a maior dedução." },
+        educacaoEstudanteDeslocado: { label: "Estudante deslocado (educação)", hint: "Estudante até 25 anos, instituição a mais de 50 km da residência permanente, arrendatário da habitação no local de estudo e comunicação no Portal até fim de fevereiro. Teto de educação sobe para 1.100€." },
+        educacaoRendaEstudanteDeslocado: { label: "Renda do estudante deslocado (€/ano)", hint: "Renda paga pelo estudante deslocado; conta como despesa de educação, componente até 400€ de dedução." },
+        educacaoInterior: { label: "Despesas de educação no interior/regiões autónomas (€/ano)", hint: "Parte das despesas de educação realizadas no interior ou regiões autónomas: +10 pontos percentuais, teto 1.000€." },
       },
       familia: {
         titulo: "Despesas gerais familiares",
@@ -439,7 +464,11 @@ export const pt = {
         exigenciaFaturaRestauracao: { label: "Restauração", hint: "Refeições em restaurantes, cafés. Dedução de 15% do IVA." },
         exigenciaFaturaReparacaoAutomovel: { label: "Reparação automóvel", hint: "Oficinas e reparação de veículos. Dedução de 15% do IVA." },
         exigenciaFaturaPassesMensais: { label: "Passes mensais / transportes públicos", hint: "Passes e bilhetes de transportes públicos. Dedução de 100% do IVA (mesmo teto de 250€)." },
-        exigenciaFaturaOutras: { label: "Outras (cabeleireiros, veterinários, hotelaria, ginásios...)", hint: "Restantes categorias do e-Fatura sujeitas a esta dedução. Dedução de 15% do IVA." },
+        exigenciaFaturaOutras: { label: "Outras (cabeleireiros, hotelaria...)", hint: "Restantes categorias do e-Fatura sujeitas a esta dedução. Dedução de 15% do IVA." },
+        exigenciaFaturaImprensa: { label: "Assinaturas de imprensa", hint: "Assinaturas de publicações periódicas. Dedução de 100% do IVA (mesmo teto de 250€)." },
+        exigenciaFaturaMedicamentosVeterinarios: { label: "Medicamentos veterinários", hint: "Dedução de 35% do IVA (mesmo teto de 250€)." },
+        exigenciaFaturaDesporto: { label: "Desporto / ginásios", hint: "Atividades desportivas e ginásios. Dedução de 30% do IVA (mesmo teto de 250€)." },
+        exigenciaFaturaCultura: { label: "Setores culturais (2026)", hint: "Livrarias, teatro/música/dança, salas de espetáculo, bibliotecas/arquivos, museus e sítios históricos. Dedução de 15% do IVA em 2026 (mesmo teto de 250€)." },
       },
       capital: {
         titulo: "Ganhos de capital",
@@ -455,11 +484,15 @@ export const pt = {
           label: "Trabalho doméstico",
           hint: "Retribuição paga a trabalhadores domésticos, a mesma declarada à Segurança Social (art.º 78º-H CIRS). Dedução de 5%, até 200€.",
         },
+        pensoesAlimentos: { label: "Pensões de alimentos pagas (€/ano)", hint: "Montantes pagos por sentença judicial ou acordo homologado (art.º 83.º-A CIRS). Dedução de 20%, dentro do limite global. O beneficiário não pode integrar o agregado nem gerar outras deduções." },
+        encargosLaresColaterais: { label: "Encargos com lares de colaterais até 3.º grau (€/ano)", hint: "Despesas com lar/apoio domiciliário de colaterais até ao 3.º grau. Somam-se aos restantes encargos com lares, teto único de 403,75€ por agregado." },
+        participacaoMunicipalPercentagem: { label: "Participação do município no IRS (%)", hint: "Percentagem que o município RETÉM (0% a 5%), não a que devolve. Benefício = (5% − participação) × coleta após deduções. Só com declaração entregue no prazo, pelo domicílio fiscal do 1.º titular. Deixe em branco se não souber (sem benefício)." },
+        rendimentoLiberatorioNaoEnglobado: { label: "Rendimento não englobado a taxas liberatórias (€/ano)", hint: "Usado apenas para verificar a exclusão do mínimo de existência. Deixe em branco se não se aplicar." },
       },
       // Não é uma dedução — é um adiantamento de imposto já pago, tal como
       // a retenção na fonte, mas normalmente associado a Categoria B
       // (recibos verdes). Campo novo, confirmado como linha própria (23)
-      // de uma Demonstração de Liquidação real (auditoria de 03/09/2026) —
+      // de uma documento de referência anonimizado (auditoria de 03/09/2026) —
       // até aqui só as retenções na fonte eram subtraídas ao calcular o
       // resultado final.
       pagamentos: {
@@ -482,9 +515,9 @@ export const pt = {
     heroCtaSecundario: "Ver como funciona",
     heroLegenda: "Simulação real de um agregado com 8 meses carregados",
 
-    confiancaTitulo: "Não é uma estimativa. É a fórmula oficial, linha a linha.",
+    confiancaTitulo: "Não é uma média. É a conta aberta, linha a linha.",
     confiancaCorpo:
-      "A maioria das calculadoras de IRS adivinha um valor redondo a partir do seu salário. O Antecipa faz o oposto: segue a mesma cadeia de cálculo da Demonstração de Liquidação da AT — rendimento global, deduções específicas, quociente familiar, deduções à coleta — e mostra-lhe cada linha, com a referência legal ao lado.",
+      "A maioria das calculadoras de IRS adivinha um valor redondo a partir do seu salário. O Antecipa faz o oposto: simula a cadeia de cálculo do IRS — rendimento global, deduções específicas, quociente familiar, deduções à coleta — e mostra-lhe cada linha, com a referência legal ao lado. Âmbito: Portugal continental, residentes; simulação orientativa, não a liquidação oficial.",
 
     passos: [
       {

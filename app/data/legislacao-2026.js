@@ -15,7 +15,7 @@
 
 export const legislacaoFiscal = [
   {
-    // Ano fiscal 2025 — ADICIONADO a pedido do Dani (04/09/2026): "Podemos
+    // Ano fiscal 2025 — ADICIONADO a pedido do utilizador (04/09/2026): "Podemos
     // colocar o ano fiscal a partir de 2025. Em 2025 tenho dados completos
     // e poderia fazer uma simulação retrospetiva e ver se coincide."
     // Objetivo: validar a precisão do motor contra uma Demonstração de
@@ -83,7 +83,7 @@ export const legislacaoFiscal = [
 
     // IAS 2025 = 522,50€ → 8,54 × 522,50 = 4.462,15€. Este é exatamente o
     // valor já usado como retrocálculo de verificação no comentário do
-    // bloco 2026 acima ("bate certo com a Demonstração de Liquidação real
+    // bloco 2026 acima ("bate certo com a documento de referência anonimizado
     // de referência") — por isso trazido com confiança alta para aqui.
     deducaoEspecificaCategoriaA: {
       valorFixo: 4462.15,
@@ -100,9 +100,9 @@ export const legislacaoFiscal = [
         "art.º 25º/1 e /4 CIRS (info.portaldasfinancas.gov.pt/pt/informacao_fiscal/codigos_tributarios/cirs_rep/" +
         "Pages/irs25.aspx). IAS 2025 = 522,50€ (occ.pt/sites/default/files/public/2024-12/ANALISE_OE2025.pdf). " +
         "8,54 × 522,50 = 4.462,15€ — valor já confirmado por retrocálculo cruzado no ficheiro do ano fiscal 2026 " +
-        "desta mesma tabela (bate certo com uma Demonstração de Liquidação real usada nessa auditoria). Teto " +
+        "desta mesma tabela (bate certo com uma documento de referência anonimizado usada nessa auditoria). Teto " +
         "elevado (9×IAS) confirmado por leitura direta do texto oficial do artigo (22/09/2026, a propósito de " +
-        "uma dúvida do Dani sobre a quotização à Ordem dos Enfermeiros — não chega a mudar o resultado do caso " +
+        "uma dúvida do utilizador sobre a quotização à Ordem dos Enfermeiros — não chega a mudar o resultado do caso " +
         "real dele, porque a sua contribuição obrigatória de SS já excede sozinha este teto, mas é a regra " +
         "correta para quem ganha menos).",
     },
@@ -129,7 +129,15 @@ export const legislacaoFiscal = [
       prestacaoServicosGeral: 0.35,
       prestacaoServicosTabelaAnexa: 0.75,
       outrosRendimentosCapitaisEPrediais: 0.95,
-      minimoGarantidoPercentagem: 0.15,
+      subsidiosNaoDestinadosExploracao: 0.3,
+      subsidiosExploracaoEOutros: 0.1,
+      alojamentoLocalZonaContencao: 0.5,
+      servicosEntidadeRelacionada: 1.0,
+      // Percentagem de despesas comprovadas exigida para coeficientes
+      // 0,75/0,35 (art.º 31.º CIRS): NÃO é dedução mínima garantida —
+      // se as despesas comprovadas forem inferiores, a diferença
+      // acresce ao rendimento coletável.
+      despesasComprovadasPercentagem: 0.15,
       confirmado: false,
       fonte:
         "Herdado do bloco 2026 (art.º 31º CIRS, redação DL 49/2025, em vigor desde 1/07/2025). Para rendimentos " +
@@ -138,7 +146,7 @@ export const legislacaoFiscal = [
     },
 
     // Retenção na fonte sobre rendimentos de Categoria B (art.º 101º/1-b)
-    // CIRS) — adicionado 04/09/2026, a pedido do Dani (confirmou ser
+    // CIRS) — adicionado 04/09/2026, a pedido do utilizador (confirmou ser
     // enfermeiro, atividade da tabela do art.º 151º). Até aqui a app só
     // lia a retenção de documentos REAIS já carregados (o que estava
     // correto, seja qual for a taxa que o cliente aplicou) — o que
@@ -169,6 +177,15 @@ export const legislacaoFiscal = [
 
     quociente: {
       base: { individual: 1, conjunta: 2 },
+      // Art.º 69.º CIRS: acréscimo por dependente/ascendente elegível
+      // e tetos à redução de coleta que dele resulta.
+      acrescimoPorMembro: { conjunta: 0.3, separada: 0.15, monoparental: 0.3, individual: 0.3 },
+      tetosReducao: {
+        conjunta: [600, 1250, 2000],
+        monoparental: [350, 750, 1200],
+        separada: [300, 625, 1000],
+        individual: [350, 750, 1200],
+      },
       confirmado: true,
       fonte: "Herdado do bloco 2026 — art.º 69º CIRS, regra inalterada desde a Lei n.º 7-A/2016.",
     },
@@ -190,6 +207,10 @@ export const legislacaoFiscal = [
       educacao: {
         percentagem: 0.3,
         limite: 800,
+        limiteEstudanteDeslocado: 1100,
+        limiteComponenteRendaDeslocado: 400,
+        majoracaoInteriorPontosPercentuais: 0.1,
+        limiteInterior: 1000,
         confirmado: true,
         fonte: "art.º 78º-D CIRS — confirmado via pwc.pt/pt/pwcinforfisco/guia-fiscal/2025/irs.html.",
       },
@@ -212,7 +233,10 @@ export const legislacaoFiscal = [
       encargosHabitacao: {
         percentagem: 0.15,
         limite: 700,
-        confirmado: true,
+        limiteRendasReforcado: 1000,
+        limiteJuros: 296,
+        limiteJurosReforcado: 450,
+        confirmado: false,
         fonte:
           "art.º 78º-E CIRS — pwc.pt/pt/pwcinforfisco/guia-fiscal/2025/irs.html (700€, antes da subida para 900€ " +
           "em 2026 confirmada por comunicado do Conselho de Ministros — ver bloco 2026).",
@@ -220,6 +244,11 @@ export const legislacaoFiscal = [
       exigenciaFatura: {
         percentagem: 0.15,
         percentagemTransportesPublicos: 1.0,
+        percentagemImprensa: 1.0,
+        percentagemMedicamentosVeterinarios: 0.35,
+        percentagemDesporto: 0.3,
+        percentagemSetoresCulturais: 0.15,
+        setoresCulturaisAplicavel: false,
         limite: 250,
         confirmado: false,
         fonte: "Herdado do bloco 2026 (art.º 78º-F CIRS) — não re-confirmado especificamente para 2025 nesta sessão.",
@@ -228,6 +257,8 @@ export const legislacaoFiscal = [
         percentagem: 0.35,
         limiteCasal: 500,
         limiteSolteiro: 250,
+        percentagemMonoparental: 0.45,
+        limiteMonoparental: 335,
         confirmado: true,
         fonte: "art.º 78º CIRS — confirmado via pwc.pt/pt/pwcinforfisco/guia-fiscal/2025/irs.html.",
       },
@@ -239,7 +270,7 @@ export const legislacaoFiscal = [
       },
       // NOVO (04/09/2026) — 3 deduções encontradas no folheto oficial da AT
       // "IRS_deducoes_2025.pdf" (info.portaldasfinancas.gov.pt), que a app
-      // ainda não modelava. Pedido do Dani, depois de partilhar o link:
+      // ainda não modelava. Pedido do utilizador, depois de partilhar o link:
       // implementar as 3, mesmo não se aplicando ao seu próprio agregado.
       //
       // Ascendentes a cargo (art.º 78º-A, alínea b), n.º 1 CIRS) —
@@ -261,7 +292,7 @@ export const legislacaoFiscal = [
           "oficial da AT (IRS_deducoes_2025.pdf, info.portaldasfinancas.gov.pt).",
       },
       // Encargos com lares (art.º 84º CIRS) — NOVO (24/09/2026, a pedido do
-      // Dani, depois de o ter flagueado como gap na auditoria de 04/09 sem
+      // utilizador, depois de o ter flagueado como gap na auditoria de 04/09 sem
       // resposta durante semanas). Artigo totalmente à parte do 78º (fica
       // FORA do limite agregado do art.º 78º n.º 7/8, tal como ascendentes/
       // deficiência — ver calcularDeducoesAColeta), com um mecanismo
@@ -281,7 +312,7 @@ export const legislacaoFiscal = [
       // n.º 2, 2ª parte) — caso mais raro, sem UI própria ainda.
       lares: {
         percentagem: 0.25,
-        limitePorBeneficiario: 403.75,
+        limiteAgregado: 403.75,
         confirmado: true,
         fonte:
           "art.º 84º CIRS, n.º 1 e n.º 2, texto literal lido diretamente em info.portaldasfinancas.gov.pt/pt/" +
@@ -347,17 +378,21 @@ export const legislacaoFiscal = [
       // a limite" como a soma apenas de saúde + educação + exigência de
       // fatura + PPR — as despesas gerais e familiares (alínea b)) ficam
       // sempre fora desse subtotal, exatamente como o texto oficial diz.
+      pensoesAlimentos: {
+        percentagem: 0.2,
+        confirmado: true,
+      },
       limiteAgregado: {
         semLimiteAteEscalao1: true,
         minimo: 1000,
         maximo: 2500,
         majoracaoPorDependentePercentagem: 0.05,
         numDependentesParaMajoracao: 3,
-        aplicavelA: ["saude", "educacao", "habitacao", "ppr", "exigenciaFatura", "trabalhoDomestico"],
+        aplicavelA: ["saude", "educacao", "habitacao", "pensoesAlimentos", "exigenciaFatura", "lares", "beneficiosFiscais", "trabalhoDomestico"],
         confirmado: true,
         fonte:
           "Herdado do bloco 2026 (art.º 78º, n.º 7 e n.º 8 CIRS), mas a exclusão de despesasGerais/alínea b) " +
-          "confirmada diretamente para 2025 via uma Demonstração de Liquidação real: o 'Total das Deduções " +
+          "confirmada diretamente para 2025 via uma documento de referência anonimizado: o 'Total das Deduções " +
           "sujeitas a limite (art 78)' reportado pela AT corresponde exatamente à soma de saúde + educação + " +
           "exigência de fatura + PPR, sem as despesas gerais familiares (que ficam fora desse subtotal). " +
           "ATUALIZADO 24/09/2026: os valores 2.500€/1.000€ e a fórmula de interpolação (alínea b) do n.º 7) " +
@@ -376,6 +411,8 @@ export const legislacaoFiscal = [
       // 10.972,50€, inferior a 12.180€ — prevalece o valor fixo, igual ao
       // usado em 2026 (o mesmo cálculo lá também resulta no valor fixo).
       valorAnual: 12180,
+      ias: 522.5,
+      limiteDespesasGeraisReferencia: 250,
       confirmado: true,
       fonte:
         "art.º 70º CIRS — MAX(12.180€, 1,5×14×IAS). IAS 2025 = 522,50€ → 1,5×14×522,50 = 10.972,50€ < 12.180€ → " +
@@ -391,7 +428,7 @@ export const legislacaoFiscal = [
     taxaAutonomaMaisValias: 0.28,
     taxaAutonomaMaisValiasFonte: "Herdado do bloco 2026 — art.º 72º/1 CIRS, taxa fixa inalterada.",
 
-    // IRS Jovem (art.º 12º-B CIRS) — NOVO (24/09/2026, pedido do Dani).
+    // IRS Jovem (art.º 12º-B CIRS) — NOVO (24/09/2026, pedido do utilizador).
     // Isenção parcial dos rendimentos das categorias A e B para sujeitos
     // passivos até 35 anos, nos primeiros 10 anos de obtenção de
     // rendimentos. Ver o bloco 2026 abaixo para a citação completa do
@@ -427,7 +464,7 @@ export const legislacaoFiscal = [
     // da República com os valores finais — só simulações do Governo e
     // imprensa (ver ex.: portugal.gov.pt/gc25/comunicacao/noticias/novas-
     // taxas-de-irs-consulte-as-simulacoes-e-saiba-quanto-pode-poupar).
-    // Decisão do Dani (22/09/2026): NÃO atualizar os `escaloes` abaixo
+    // Decisão do utilizador (22/09/2026): NÃO atualizar os `escaloes` abaixo
     // enquanto não sair a publicação oficial — os valores provisórios
     // ainda podem mudar. Quando a lei sair: (1) atualizar só os campos
     // `escaloes`/`taxaMarginal`/`parcelaAbater` deste bloco (o motor já
@@ -468,16 +505,20 @@ export const legislacaoFiscal = [
     // bate certo com um recálculo por continuidade matemática pura a
     // partir do escalão 1 (a coleta tem de ser contínua em cada fronteira
     // de escalão). Escalões 1-3, 8 e 9 já estavam corretos.
+    // Decreto-Lei n.º 212/2026, de 4 de novembro — taxas gerais do
+    // art.º 68.º CIRS para rendimentos de 2026 (efeitos desde
+    // 1/01/2026), Portugal continental. Parcelas a abater por
+    // continuidade entre escalões.
     escaloes: [
-      { limite: 8342, taxaMarginal: 0.125, parcelaAbater: 0 },
-      { limite: 12587, taxaMarginal: 0.157, parcelaAbater: 266.94 },
-      { limite: 17838, taxaMarginal: 0.212, parcelaAbater: 959.23 },
-      { limite: 23089, taxaMarginal: 0.241, parcelaAbater: 1476.53 },
-      { limite: 29397, taxaMarginal: 0.311, parcelaAbater: 3092.76 },
-      { limite: 43090, taxaMarginal: 0.349, parcelaAbater: 4209.89 },
-      { limite: 46566, taxaMarginal: 0.431, parcelaAbater: 7743.27 },
-      { limite: 86634, taxaMarginal: 0.446, parcelaAbater: 8441.72 },
-      { limite: Infinity, taxaMarginal: 0.48, parcelaAbater: 11387.28 },
+      { limite: 8342, taxaMarginal: 0.122, parcelaAbater: 0 },
+      { limite: 12587, taxaMarginal: 0.152, parcelaAbater: 250.26 },
+      { limite: 17838, taxaMarginal: 0.207, parcelaAbater: 942.55 },
+      { limite: 23089, taxaMarginal: 0.236, parcelaAbater: 1459.85 },
+      { limite: 29397, taxaMarginal: 0.306, parcelaAbater: 3076.08 },
+      { limite: 43090, taxaMarginal: 0.346, parcelaAbater: 4251.96 },
+      { limite: 46566, taxaMarginal: 0.431, parcelaAbater: 7914.61 },
+      { limite: 86634, taxaMarginal: 0.446, parcelaAbater: 8613.1 },
+      { limite: Infinity, taxaMarginal: 0.48, parcelaAbater: 11558.65 },
     ],
 
     // Taxa adicional de solidariedade (art.º 68º-A CIRS) — aplicada sobre a
@@ -547,9 +588,13 @@ export const legislacaoFiscal = [
       prestacaoServicosGeral: 0.35, // maioria dos recibos verdes "serviços" fora da lista do art.º 151º
       prestacaoServicosTabelaAnexa: 0.75, // só atividades da lista do art.º 151º CIRS
       outrosRendimentosCapitaisEPrediais: 0.95, // propriedade intelectual/industrial; mineração de criptoativos
-      // Mínimo garantido: dedução mínima de 15% do rendimento bruto de
-      // Categoria B mesmo com o coeficiente aplicado, se superior.
-      minimoGarantidoPercentagem: 0.15,
+      subsidiosNaoDestinadosExploracao: 0.3,
+      subsidiosExploracaoEOutros: 0.1,
+      alojamentoLocalZonaContencao: 0.5,
+      servicosEntidadeRelacionada: 1.0,
+      // 15% de despesas comprovadas (coeficientes 0,75/0,35): a falta
+      // acresce ao coletável; NÃO é dedução mínima garantida.
+      despesasComprovadasPercentagem: 0.15,
       confirmado: true,
       fonte:
         "art.º 31º CIRS, n.º 1 (redação em vigor desde 1/07/2025, DL 49/2025) — " +
@@ -563,7 +608,7 @@ export const legislacaoFiscal = [
     },
 
     // Retenção na fonte sobre rendimentos de Categoria B (art.º 101º/1-b)
-    // CIRS) — adicionado 04/09/2026, a pedido do Dani (confirmou ser
+    // CIRS) — adicionado 04/09/2026, a pedido do utilizador (confirmou ser
     // enfermeiro, atividade da tabela do art.º 151º). Até aqui a app só
     // lia a retenção de documentos REAIS já carregados (o que estava
     // correto, seja qual for a taxa que o cliente aplicou) — o que
@@ -596,11 +641,20 @@ export const legislacaoFiscal = [
     // 03/09/2026: só a base (1,00 individual / 2,00 conjunta) — o
     // acréscimo por dependente foi revogado pela Lei n.º 7-A/2016 (revogou
     // os n.os 2, 4 e 5 do art.º 69º). Confirmado por fonte primária (uma
-    // Demonstração de Liquidação real com dependentes mostra "Quociente
+    // documento de referência anonimizado com dependentes mostra "Quociente
     // familiar 2,00", sem acréscimo) — ver engine/calculo-irs.js,
     // calcularQuocienteFamiliar, para o histórico completo do erro.
     quociente: {
       base: { individual: 1, conjunta: 2 },
+      // Art.º 69.º CIRS: acréscimo por dependente/ascendente elegível
+      // e tetos à redução de coleta que dele resulta.
+      acrescimoPorMembro: { conjunta: 0.3, separada: 0.15, monoparental: 0.3, individual: 0.3 },
+      tetosReducao: {
+        conjunta: [600, 1250, 2000],
+        monoparental: [350, 750, 1200],
+        separada: [300, 625, 1000],
+        individual: [350, 750, 1200],
+      },
       confirmado: true,
       fonte:
         "art.º 69º CIRS, na redação vigente desde a Lei n.º 7-A/2016 (revogou o acréscimo por dependente) — " +
@@ -639,6 +693,10 @@ export const legislacaoFiscal = [
       educacao: {
         percentagem: 0.3,
         limite: 800,
+        limiteEstudanteDeslocado: 1100,
+        limiteComponenteRendaDeslocado: 400,
+        majoracaoInteriorPontosPercentuais: 0.1,
+        limiteInterior: 1000,
         confirmado: true,
         fonte: "art.º 78º-D CIRS — confirmado via pwc.pt/pt/pwcinforfisco/guia-fiscal/2026/irs.html",
       },
@@ -648,11 +706,11 @@ export const legislacaoFiscal = [
       // (duas páginas do Portal das Finanças + folheto oficial da AT, ver
       // fonte): 400/350/300€ por titular de PPR, valores em vigor desde
       // 2005 (Lei 60-A/2005), nunca atualizados. A evidência da
-      // Demonstração de Liquidação real usada nesta auditoria (610€
+      // documento de referência anonimizado usada nesta auditoria (610€
       // deduzidos, sem clamping) já é consistente com isto: é uma
       // declaração CONJUNTA (quociente 2,00), pelo que o teto do agregado é
       // a SOMA dos tetos de cada titular — até 800€ se ambos tiverem menos
-      // de 35 anos, o que comporta os 610€ sem qualquer problema.
+      // de 35 anos, o que comporta a dedução sem qualquer problema.
       // limitesPorTitular = valor por sujeito passivo; a app aplica ×2 em
       // regime conjunta (ver calcularDeducoesAColeta) — ainda simplificado
       // por não distinguir a idade de cada titular individualmente (falta
@@ -688,13 +746,15 @@ export const legislacaoFiscal = [
       encargosHabitacao: {
         percentagem: 0.15,
         limite: 900,
-        limitePrimeiroEscalao: 1050,
+        limiteRendasReforcado: 1050,
+        limiteJuros: 296,
+        limiteJurosReforcado: 450,
         confirmado: false,
         fonte:
           "art.º 78º-E CIRS — percentagem (15%) confirmada. Limite geral (900€) CONFIRMADO por fonte oficial: " +
           "comunicado do Conselho de Ministros, portugal.gov.pt/pt/gc25/governo/comunicados-do-conselho-de-ministros/719 " +
           "(\"aumento progressivo do limite de dedução dos encargos com rendas... para 900 euros em 2026 e 1.000 " +
-          "euros a partir de 2027\"). ATUALIZADO 13/10/2026 (2ª ronda de investigação, pedido do Dani): " +
+          "euros a partir de 2027\"). ATUALIZADO 13/10/2026 (2ª ronda de investigação, pedido do utilizador): " +
           "limitePrimeiroEscalao corrigido de 1.100€ para 1.050€ — confiança MÉDIA, valor CALCULADO, não " +
           "publicado literalmente em euros por nenhuma fonte primária encontrada. Cálculo: a Lei n.º 36/2024 " +
           "(art.º 3º) estabelece um aumento transitório e progressivo do limite majorado do art.º 78º-E, " +
@@ -725,6 +785,11 @@ export const legislacaoFiscal = [
       exigenciaFatura: {
         percentagem: 0.15,
         percentagemTransportesPublicos: 1.0,
+        percentagemImprensa: 1.0,
+        percentagemMedicamentosVeterinarios: 0.35,
+        percentagemDesporto: 0.3,
+        percentagemSetoresCulturais: 0.15,
+        setoresCulturaisAplicavel: true,
         limite: 250,
         confirmado: true,
         fonte:
@@ -737,6 +802,8 @@ export const legislacaoFiscal = [
         percentagem: 0.35,
         limiteCasal: 500,
         limiteSolteiro: 250,
+        percentagemMonoparental: 0.45,
+        limiteMonoparental: 335,
         confirmado: true,
         fonte: "art.º 78º CIRS — confirmado via pwc.pt/pt/pwcinforfisco/guia-fiscal/2026/irs.html",
       },
@@ -765,7 +832,7 @@ export const legislacaoFiscal = [
       },
       // Ascendentes, deficiência e trabalho doméstico — ver bloco 2025
       // acima para a pesquisa completa e as fontes (04/09/2026, pedido do
-      // Dani). Ascendentes e trabalho doméstico herdados sem mudança
+      // utilizador). Ascendentes e trabalho doméstico herdados sem mudança
       // (nenhuma fonte consultada indicou revisão para 2026); deficiência
       // recalculada com o IAS 2026 (537,13€ em vez de 522,50€) pela mesma
       // fórmula de multiplicador do art.º 87º CIRS.
@@ -786,7 +853,7 @@ export const legislacaoFiscal = [
       // outros valores desta tabela, este não é indexado ao IAS).
       lares: {
         percentagem: 0.25,
-        limitePorBeneficiario: 403.75,
+        limiteAgregado: 403.75,
         confirmado: true,
         fonte:
           "art.º 84º CIRS, n.º 1 e n.º 2 — mesmo texto literal do bloco 2025 (info.portaldasfinancas.gov.pt, " +
@@ -806,7 +873,7 @@ export const legislacaoFiscal = [
           "IAS 2026 (537,13€), não re-confirmados individualmente contra uma fonte que já publique os valores " +
           "2026 em euros. Acumulação com a dedução normal de dependentes/ascendentes (art.º 78º-A) NÃO " +
           "confirmada — mesma ressalva do bloco 2025, e permanece SEM RESPOSTA após nova investigação dedicada " +
-          "em 13/10/2026 (pedido do Dani): pesquisa alargada não encontrou nenhuma fonte primária (texto do " +
+          "em 13/10/2026 (pedido do utilizador): pesquisa alargada não encontrou nenhuma fonte primária (texto do " +
           "art.º 87º, doutrina da AT, ou guia fiscal oficial) que trate explicitamente da interação entre esta " +
           "dedução e a de dependentes/ascendentes — só convenção genérica de prática fiscal (não um texto legal " +
           "citável) sugere que são cumuláveis. A app mantém o comportamento atual (aditivo — soma-se à dedução " +
@@ -861,13 +928,17 @@ export const legislacaoFiscal = [
       // contra o Diário da República, e o caso real usado nesta auditoria
       // não os testou (o limite não chegou a ser aplicado nessa
       // declaração).
+      pensoesAlimentos: {
+        percentagem: 0.2,
+        confirmado: true,
+      },
       limiteAgregado: {
         semLimiteAteEscalao1: true,
         minimo: 1000,
         maximo: 2500,
         majoracaoPorDependentePercentagem: 0.05,
         numDependentesParaMajoracao: 3,
-        aplicavelA: ["saude", "educacao", "habitacao", "ppr", "exigenciaFatura", "trabalhoDomestico"],
+        aplicavelA: ["saude", "educacao", "habitacao", "pensoesAlimentos", "exigenciaFatura", "lares", "beneficiosFiscais", "trabalhoDomestico"],
         confirmado: true,
         fonte:
           "art.º 78º, n.º 7 e n.º 8 CIRS (NÃO '78º-A' como referenciado antes noutros blocos — esse artigo não " +
@@ -901,7 +972,12 @@ export const legislacaoFiscal = [
     // de rendimento líquido mínimo, que replica o EFEITO mas não o
     // cálculo linha a linha.
     minimoExistencia: {
-      valorAnual: 12180,
+      // Art.º 70.º CIRS: maior de 12.880€ e 1,5×14×IAS (IAS 2026
+      // 537,13€), logo 12.880€. Mecanismo por titular implementado no
+      // motor (auditoria P0, dez/2026).
+      valorAnual: 12880,
+      ias: 537.13,
+      limiteDespesasGeraisReferencia: 250,
       confirmado: true,
       fonte:
         "art.º 70º CIRS (texto do artigo: info.portaldasfinancas.gov.pt/pt/informacao_fiscal/codigos_tributarios/" +
@@ -912,7 +988,7 @@ export const legislacaoFiscal = [
         "14 × IAS\" — fórmula e valor fixo confirmados letra a letra. valorAnual (12.180€) e a fórmula do VALOR " +
         "DE REFERÊNCIA continuam `confirmado: true`; o MECANISMO completo da lei (3 patamares de rendimento, " +
         "ver `aplicarMinimoExistencia` em engine/calculo-irs.js) continua uma aproximação — ver nota de " +
-        "investigação de 13/10/2026 (INVESTIGAÇÃO 13/10/2026, pedido do Dani, 2ª ronda): pesquisa dedicada " +
+        "investigação de 13/10/2026 (INVESTIGAÇÃO 13/10/2026, pedido do utilizador, 2ª ronda): pesquisa dedicada " +
         "confirmou que os multiplicadores oficiais do art.º 70º são 2,60× e 1,35× " +
         "(NÃO '2,3×/1,4×', uma suposição mais antiga agora corrigida/descartada) aplicados ao excesso de " +
         "rendimento acima de um limiar L, em três patamares de rendimento (mais um 4º patamar de exclusão total " +
@@ -959,7 +1035,7 @@ export const legislacaoFiscal = [
       "art.º 72º/1 CIRS — confirmado por fonte primária (Demonstração de Liquidação de IRS real, linha 17, " +
       "\"Discriminação da linha 17\": 28,00% sobre rendimentos de capitais e mais-valias não englobados).",
 
-    // IRS Jovem (art.º 12º-B CIRS) — NOVO (24/09/2026, pedido do Dani:
+    // IRS Jovem (art.º 12º-B CIRS) — NOVO (24/09/2026, pedido do utilizador:
     // "Podriamos trabajar la app para soportar el IRS joven?", depois de
     // ter sido identificado como hueco em README.md/auditoria de
     // 04/09/2026: "Si se abre a cualquier persona sin restricción de
@@ -1052,7 +1128,7 @@ export const legislacaoFiscal = [
 // via import direto deste módulo) e em Perfil (ui/ventana-perfil.js) — ao
 // rever a legislação para um novo ano, atualizar só aqui.
 export const revisaoFiscal = {
-  dataRevisao: "setembro de 2026",
+  dataRevisao: "dezembro de 2026 (auditoria P0; DL 212/2026)",
   proximaRevisaoPrevista: "março de 2027",
 };
 
