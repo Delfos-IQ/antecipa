@@ -1,0 +1,15 @@
+# Atualizações de dependências: o vendor em app/vendor/ é atualizado à mão
+# a partir destas versões (ver app/vendor/README.md); o Dependabot avisa
+# quando há versão nova de pdfjs-dist/jsPDF ou das actions do CI.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
