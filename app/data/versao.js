@@ -1,6 +1,5 @@
 // data/versao.js — histórico de versões visível ao utilizador, em Perfil.
 //
-// Pedido do utilizador (03/09/2026, inicialmente adiado a seu pedido — "Tarea
 // pendiente (no lo tocamos aun)" — e retomado depois): "Algo simple, sin
 // demasiados detalles. Que me ayude a saber en que version estamos y las
 // que vamos colocando."
@@ -12,10 +11,11 @@
 // mantidos em sincronia à mão, um a seguir ao outro. Manter cada resumo a
 // uma linha curta, sem detalhes técnicos — isto é para o utilizador
 // confirmar "estou na versão mais recente?", não um changelog técnico.
-export const VERSAO_ATUAL = "2.79";
+export const VERSAO_ATUAL = "2.80";
 
 // Mais recente primeiro.
 export const HISTORICO_VERSOES = [
+  { versao: "2.80", resumo: "Segurança e confiança: dependências alojadas localmente, backup validado e pré-visualizado, limites em PDFs, arranque com recuperação (sem ecrãs em branco), entrada manual mensal, anti-duplicados, edição com desfazer, resultado com incerteza comunicada, oportunidades também na comparação de casal, acessibilidade e textos de privacidade exatos" },
   { versao: "2.79", resumo: "Correções fiscais P0 (auditoria dez/2026): escalões 2026, quociente familiar, mínimo de existência, monoparental, limite global, habitação, PPR por idade, lares, Categoria B, benefício municipal e mínimos do art.º 95.º; âmbito continental/residentes visível" },
   { versao: "2.78", resumo: "Novo: botão para alternar entre modo claro e escuro, no cabeçalho — tanto na app como na página pública. A escolha fica guardada e é a mesma nos dois sítios" },
   { versao: "2.77", resumo: "Modo escuro redesenhado: paleta quase preta e quente com dourado/latão como único acento, em vez do azul de antes — mais sóbrio e com mais presença. Perfil reorganizado em cartões com ícone próprio por secção (Agregado, Dependentes, Ascendentes, Ano fiscal, Dados, Navegação), com uma pequena animação ao entrar e ao passar o rato" },
@@ -37,7 +37,7 @@ export const HISTORICO_VERSOES = [
   { versao: "2.61", resumo: "Correção: os cartões de Perfil e Deduções passam a alinhar com o resto da app (antes acabavam numa borda diferente); mais margem à volta do texto dentro de cada cartão" },
   { versao: "2.60", resumo: "O cartão de Perfil e Deduções ficou bem mais largo em monitores grandes — menos margens brancas, mais espaço para o conteúdo" },
   { versao: "2.59", resumo: "O cartão único de Perfil e Deduções ficou mais largo — mais espaço à volta do texto, mais fácil de ler" },
-  { versao: "2.58", resumo: "Perfil e Deduções voltam a uma única coluna (pedido do utilizador — as tentativas de 2/3 colunas cortavam demasiado o texto); o resto da app continua a aproveitar o ecrã largo" },
+  { versao: "2.58", resumo: "Perfil e Deduções voltam a uma única coluna (pedido registado — as tentativas de 2/3 colunas cortavam demasiado o texto); o resto da app continua a aproveitar o ecrã largo" },
   { versao: "2.57", resumo: "Correção importante: os gráficos de barras do Dashboard (rendimento por mês, IRS acumulado) ficavam invisíveis em Safari, mesmo com dados reais — bug de CSS específico do Safari, agora corrigido" },
   { versao: "2.56", resumo: "Correção: em monitores grandes (confirmado pelo utilizador), a app ainda deixava quase metade do ecrã em margens brancas — o conteúdo agora usa muito mais largura, em todos os ecrãs" },
   { versao: "2.55", resumo: "Correção: a grelha de 2 colunas de Perfil/Deduções (v2.54) deixava vazios grandes quando um cartão era muito mais curto que o vizinho — agora é um mosaico que se ajusta à altura real de cada cartão" },
@@ -64,7 +64,7 @@ export const HISTORICO_VERSOES = [
   { versao: "2.34", resumo: "Correção: dedução mínima garantida de 15% da Categoria B (recibos verdes) não estava a ser aplicada em algumas atividades" },
   { versao: "2.33", resumo: "Correção: ao comparar declaração conjunta vs. separadas, o desglose e os PDFs podiam mostrar números de um regime diferente do valor em destaque" },
   { versao: "2.32", resumo: "Segurança: corrige uma falha que permitia que um PDF carregado injetasse código na app" },
-  { versao: "2.31", resumo: "Correções de precisão validadas com uma declaração de IRS real (taxa adicional, deduções, despesas gerais)" },
+  { versao: "2.31", resumo: "Correções de precisão validadas com vetores de cálculo (taxa adicional, deduções, despesas gerais)" },
   { versao: "2.30", resumo: "Novo: escolher a atividade dos recibos verdes acerta o coeficiente e a retenção estimada" },
   { versao: "2.29", resumo: "Novo: deduções de ascendentes a cargo, deficiência e trabalho doméstico" },
   { versao: "2.28", resumo: "A sugestão de pedir mais retenção agora diz quanto, em euros/mês" },
