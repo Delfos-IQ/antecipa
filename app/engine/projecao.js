@@ -1,5 +1,5 @@
 // engine/projecao.js
-// Sistema Real/Projetado — secção 7 do prompt de build.
+// Sistema Real/Projetado.
 //
 // Para cada pessoa e cada um dos 12 meses do ano fiscal, decide se o mês
 // tem dados REAIS (documento carregado) ou se precisa de ser PROJETADO, e
@@ -8,6 +8,8 @@
 // até que um documento real chegue para esse mês — nesse momento o ajuste
 // é descartado automaticamente.
 
+import { eur, inteiroEntre, LIMITE_EUR, round2 } from "./numero.js";
+
 const MESES_SUBSIDIO = { ferias: 8, natal: 12 }; // meses legais de pagamento, ajustável por empresa/uso
 
 function media(valores) {
@@ -15,8 +17,10 @@ function media(valores) {
   return valores.reduce((a, b) => a + b, 0) / valores.length;
 }
 
-function round2(n) {
-  return Math.round((n + Number.EPSILON) * 100) / 100;
+// Valor de uma rubrica real, saneado: correções negativas são admitidas,
+// tipos errados/NaN/Infinity contam 0 com aviso registado uma vez.
+function valorReal(r, avisos) {
+  return eur(r?.valorComRedu ?? r?.valorSemRedu, { min: -LIMITE_EUR, avisos, campo: "rubrica.valor" });
 }
 
 /**
@@ -29,64 +33,60 @@ function round2(n) {
  *   meses de Categoria B ainda sem documento real (ver bloco "Categoria B" abaixo).
  * @param {Object} [params.taxasRetencaoCategoriaB] - tabela.taxasRetencaoCategoriaB do ano
  *   fiscal em causa (data/legislacao-2026.js) — omitido = nenhuma retenção projetada
- *   (comportamento anterior a 04/09/2026, preservado para chamadores antigos).
+ *   (omitido = comportamento legado).
  * @returns {{mesAMes: Array, percentagemMesesReais: number, rubricasProjetadasTotais: Array}}
  */
-export function projetarAno({ documentosReais, ajustesManuais, anoFiscal, atividadeCategoriaB, taxasRetencaoCategoriaB }) {
+export function projetarAno({ documentosReais: documentosBrutos, ajustesManuais: ajustesBrutos, anoFiscal, atividadeCategoriaB, taxasRetencaoCategoriaB } = {}) {
+  const avisos = [];
+  const documentosReais = (Array.isArray(documentosBrutos) ? documentosBrutos : [])
+    .filter((d) => d && inteiroEntre(d.mes, 1, 12) !== null)
+    .map((d) => ({ ...d, rubricas: Array.isArray(d.rubricas) ? d.rubricas : [] }));
+  const ajustesManuais = (Array.isArray(ajustesBrutos) ? ajustesBrutos : [])
+    .filter((a) => a && inteiroEntre(a.mes, 1, 12) !== null && typeof a.componente === "string")
+    .map((a) => ({ ...a, valorAjustado: eur(a.valorAjustado, { avisos, campo: "ajusteManual.valorAjustado" }) }));
   const mesesComReal = new Set(documentosReais.map((d) => d.mes));
   const mesAMes = [];
 
   // Extrai série de remuneração base A por mês real, para repetir o último valor.
   //
-  // Correção crítica (reportado pelo utilizador, set/2026): o regex abaixo só
-  // reconhecia "Remuneração base" — mas ui/components/confirmacao.js
-  // (rubricasFinaisDoResumo) grava SEMPRE o bruto do talão com a descrição
-  // "Vencimento bruto" (é a única forma como a app real produz esta
-  // rubrica; "Remuneração base" só existia nos fixtures de
-  // tests/test-engine.mjs, nunca nos dados reais). Resultado: baseA nunca
-  // tinha nenhum valor, ultimaBase ficava sempre 0, e TODOS os meses
-  // projetados (sem documento carregado) ficavam com 0€ de Categoria A —
-  // mesmo para quem trabalha os 12 meses do ano. Isto subestimava
-  // drasticamente o rendimento anual projetado de qualquer utilizador com
-  // menos de 12 meses de talões carregados.
+  // O bruto do talão grava-se com a descrição "Vencimento bruto"
+  // (rubricasFinaisDoResumo); "Remuneração base" mantém-se como
+  // alternativa de leitura. Sem reconhecer ambas, a base projetada
+  // ficaria a 0€ nos meses sem documento.
   const baseA = [];
   const variaveis = { trabalhoNoturno: [], trabalhoSuplementar: [], finsDeSemana: [] };
   const categoriaB = [];
-  // Bruto e descontos reais de Categoria A, para calcular uma TAXA EFETIVA
-  // MÉDIA (desconto ÷ bruto) por tipo de desconto — ver bloco "Descontos de
-  // Categoria A" abaixo (21/09/2026, reportado pelo utilizador: "continuo sin
-  // saber si estimas las diferentes rúbricas [IRS retido, SS, sindicato,
-  // ADSE] y las incluyes en el cálculo" — resposta honesta na altura foi
-  // que NÃO, só o bruto era projetado).
+  // Bruto e descontos reais de Categoria A, para a taxa efetiva média
+  // (desconto ÷ bruto) por tipo de desconto — ver bloco abaixo.
   let brutoCategoriaAReal = 0;
   const descontosCategoriaAReais = { irs: 0, ss: 0, sindicato: 0, adse: 0 };
 
   for (const doc of documentosReais) {
     const brutoDoDoc = doc.rubricas
       .filter((r) => r.tipo === "abono" && r.categoria === "A")
-      .reduce((s, r) => s + (r.valorComRedu ?? r.valorSemRedu ?? 0), 0);
+      .reduce((s, r) => s + valorReal(r, avisos), 0);
     brutoCategoriaAReal += brutoDoDoc;
     for (const r of doc.rubricas) {
       if (r.categoria === "A" && r.tipo === "desconto") {
-        if (r.categoriaIRS) descontosCategoriaAReais.irs += r.valorComRedu ?? 0;
-        else if (r.categoriaSS) descontosCategoriaAReais.ss += r.valorComRedu ?? 0;
-        else if (r.categoriaSindicato) descontosCategoriaAReais.sindicato += r.valorComRedu ?? 0;
-        else if (r.categoriaADSE) descontosCategoriaAReais.adse += r.valorComRedu ?? 0;
+        if (r.categoriaIRS) descontosCategoriaAReais.irs += valorReal(r, avisos);
+        else if (r.categoriaSS) descontosCategoriaAReais.ss += valorReal(r, avisos);
+        else if (r.categoriaSindicato) descontosCategoriaAReais.sindicato += valorReal(r, avisos);
+        else if (r.categoriaADSE) descontosCategoriaAReais.adse += valorReal(r, avisos);
       }
       if (r.tipo !== "abono") continue;
-      if (r.categoria === "A" && /vencimento\s*bruto|remunera[cç][aã]o base/i.test(r.descricao || "")) baseA.push({ mes: doc.mes, valor: r.valorComRedu ?? r.valorSemRedu });
-      if (r.categoria === "A" && /noturno/i.test(r.descricao || "")) variaveis.trabalhoNoturno.push(r.valorComRedu ?? r.valorSemRedu);
-      if (r.categoria === "A" && /suplementar|extra/i.test(r.descricao || "")) variaveis.trabalhoSuplementar.push(r.valorComRedu ?? r.valorSemRedu);
-      if (r.categoria === "A" && /fim.?de.?semana/i.test(r.descricao || "")) variaveis.finsDeSemana.push(r.valorComRedu ?? r.valorSemRedu);
-      if (r.categoria === "B") categoriaB.push(r.valorComRedu ?? r.valorSemRedu);
+      if (r.categoria === "A" && /vencimento\s*bruto|remunera[cç][aã]o base/i.test(typeof r.descricao === "string" ? r.descricao : "")) baseA.push({ mes: doc.mes, valor: valorReal(r, avisos) });
+      if (r.categoria === "A" && /noturno/i.test(typeof r.descricao === "string" ? r.descricao : "")) variaveis.trabalhoNoturno.push(valorReal(r, avisos));
+      if (r.categoria === "A" && /suplementar|extra/i.test(typeof r.descricao === "string" ? r.descricao : "")) variaveis.trabalhoSuplementar.push(valorReal(r, avisos));
+      if (r.categoria === "A" && /fim.?de.?semana/i.test(typeof r.descricao === "string" ? r.descricao : "")) variaveis.finsDeSemana.push(valorReal(r, avisos));
+      if (r.categoria === "B") categoriaB.push(valorReal(r, avisos));
     }
   }
 
-  const ultimaBase = baseA.length ? baseA[baseA.length - 1].valor : 0;
+  const ultimaBase = baseA.length ? Math.max(0, baseA[baseA.length - 1].valor) : 0;
   const medias = {
-    trabalhoNoturno: media(variaveis.trabalhoNoturno),
-    trabalhoSuplementar: media(variaveis.trabalhoSuplementar),
-    finsDeSemana: media(variaveis.finsDeSemana),
+    trabalhoNoturno: Math.max(0, media(variaveis.trabalhoNoturno)),
+    trabalhoSuplementar: Math.max(0, media(variaveis.trabalhoSuplementar)),
+    finsDeSemana: Math.max(0, media(variaveis.finsDeSemana)),
   };
   const catBStats = categoriaB.length
     ? { min: Math.min(...categoriaB), media: media(categoriaB), max: Math.max(...categoriaB) }
@@ -112,15 +112,9 @@ export function projetarAno({ documentosReais, ajustesManuais, anoFiscal, ativid
         }
       : { irs: 0, ss: 0, sindicato: 0, adse: 0 };
 
-  // Retenção na fonte estimada para os meses de Categoria B ainda SEM
-  // documento real (04/09/2026, a pedido do utilizador). Antes desta alteração,
-  // meses projetados de Categoria B só recebiam o rendimento bruto
-  // (abono), nunca uma retenção — o que subestimava sistematicamente as
-  // "Retenções na Fonte acumuladas" (linha 10) para quem tem recibos
-  // verdes ainda por documentar, mesmo quando não está isento. Documentos
-  // REAIS continuam a usar sempre a retenção que consta do próprio
-  // documento, seja qual for a taxa aplicada pelo cliente — isto só afeta
-  // a PROJEÇÃO dos meses em falta.
+  // Retenção na fonte estimada para meses de Categoria B ainda sem
+  // documento real: sem isto, a projeção subestimaria as retenções
+  // acumuladas. Documentos carregados usam sempre a retenção do documento.
   //
   // Estimativa aproximada (não é uma exigência de rigor absoluto, é uma
   // projeção): total anual de Categoria B ≈ soma dos meses reais + média
@@ -136,12 +130,8 @@ export function projetarAno({ documentosReais, ajustesManuais, anoFiscal, ativid
 
   for (let mes = 1; mes <= 12; mes++) {
     if (mesesComReal.has(mes)) {
-      // Correção (reportado pelo utilizador, set/2026): quando uma pessoa tem MAIS DE
-      // UM documento no mesmo mês (ex.: talão + recibo verde, ou dois recibos
-      // verdes), usar apenas .find() pegava só o primeiro documento desse mês e
-      // descartava silenciosamente os restantes do cálculo real — mesmo esses
-      // valores sendo corretamente somados acima para estimar a média dos meses
-      // projetados. Agora juntamos as rubricas de TODOS os documentos desse mês.
+      // Vários documentos no mesmo mês (ex.: talão + recibo verde):
+      // juntam-se as rubricas de todos, nunca só o primeiro.
       const rubricasDoMes = documentosReais.filter((d) => d.mes === mes).flatMap((d) => d.rubricas);
       mesAMes.push({ mes, origem: "real", rubricas: rubricasDoMes });
       continue;
@@ -152,33 +142,14 @@ export function projetarAno({ documentosReais, ajustesManuais, anoFiscal, ativid
 
     const rubricasProjetadas = [];
 
-    // Vencimento bruto — repete o último valor real conhecido. A
-    // descrição diz "Vencimento bruto", não "Remuneração base" (21/09/2026,
-    // pergunta direta do utilizador: "en la proyección sería 'remuneracion base'
-    // o 'vencimento bruto'?") — porque é EXATAMENTE isso que está a
-    // repetir: o bruto agregado de um mês real inteiro (ver
-    // ui/components/confirmacao.js, rubricasFinaisDoResumo, que é quem
-    // produz "Vencimento bruto" nos meses reais), não uma "remuneração
-    // base" no sentido estrito de excluir horas extra/prémios desse mês —
-    // essa distinção nem é modelada, o parser já agrega tudo num só valor.
-    // O nome do componente (`remuneracao_base`, usado por ajustesManuais)
-    // mantém-se por estabilidade de dados já gravados; só o texto mostrado
-    // ao utilizador mudou.
+    // Vencimento bruto — repete o último valor real conhecido (bruto
+    // agregado do mês, como nos meses reais). O nome do componente
+    // (`remuneracao_base`) mantém-se por estabilidade de dados.
     const compBase = "remuneracao_base";
     const temAjusteBase = ajustePorComponente.has(compBase);
     const valorBase = temAjusteBase ? ajustePorComponente.get(compBase).valorAjustado : ultimaBase;
-    // CORRIGIDO 21/09/2026 (relatado pelo utilizador: "las tarjetas proyectadas ya
-    // no estan expandidas"): a condição era `valorBase > 0`, o que fazia
-    // sentido enquanto só existia o valor automático (ultimaBase) — sem
-    // nenhum documento real ainda, não há nada para mostrar. Mas agora que
-    // o campo aceita 0,00€ como ajuste manual explícito (correção anterior,
-    // "al eliminar los valores... el total no se mueve"), um utilizador que
-    // apague o vencimento bruto de um mês (a dizer "não vou trabalhar esse
-    // mês") ficava com a rubrica toda omitida da app — incluindo o próprio
-    // campo editável e o botão "repor estimativa automática" — sem forma
-    // de voltar atrás pela interface. Agora, um ajuste manual explícito
-    // (mesmo que seja 0€) continua sempre a aparecer, só o valor automático
-    // (sem ajuste nenhum) é que precisa de ser positivo para aparecer.
+    // Um ajuste manual explícito (mesmo 0€) aparece sempre, para o campo
+    // editável não desaparecer; o valor automático só aparece se > 0.
     if (valorBase > 0 || temAjusteBase) {
       rubricasProjetadas.push({
         categoria: "A",
@@ -209,21 +180,10 @@ export function projetarAno({ documentosReais, ajustesManuais, anoFiscal, ativid
       });
     }
 
-    // Subsídios de férias/Natal — calculados a partir da base conhecida,
-    // atribuídos apenas aos meses legais (não promediados pelos outros
-    // meses), MAS editáveis (22/09/2026, pedido do utilizador depois de
-    // verificar que "com projeção, tudo a 0€" não batia certo com "só
-    // dados reais" — a diferença era exatamente este subsídio, que até
-    // aqui não tinha campo nenhum na interface). Duas razões reais para
-    // editar: (1) alguém que sai da empresa antes de agosto/dezembro pode
-    // não chegar a receber o subsídio inteiro (ou nenhum); (2) há
-    // entidades que pagam o subsídio "por duodécimos" — uma fração todos
-    // os meses, já embutida no vencimento bruto mensal — e nesse caso o
-    // valor certo AQUI é 0€, para não contar o subsídio a dobrar (a parte
-    // duodécima já está dentro do "Vencimento bruto" de cada mês real).
-    // Mesma lógica do vencimento bruto: um ajuste explícito (mesmo que
-    // seja 0€) continua sempre a aparecer; só o valor automático
-    // (ultimaBase, sem ajuste nenhum) precisa de ser positivo.
+    // Subsídios de férias/Natal — da base conhecida, só nos meses legais,
+    // editáveis (saída da empresa, ou pagamento por duodécimos já incluído
+    // no vencimento mensal, caso em que o valor certo aqui é 0€).
+    // Ajuste explícito (mesmo 0€) aparece sempre.
     if (mes === MESES_SUBSIDIO.ferias || mes === MESES_SUBSIDIO.natal) {
       const label = mes === MESES_SUBSIDIO.ferias ? "subsidio_ferias" : "subsidio_natal";
       const temAjusteSubsidio = ajustePorComponente.has(label);
@@ -318,7 +278,7 @@ export function projetarAno({ documentosReais, ajustesManuais, anoFiscal, ativid
 
   const percentagemMesesReais = round1(mesesComReal.size / 12);
 
-  return { mesAMes, percentagemMesesReais, catBStats, medias, ultimaBase };
+  return { mesAMes, percentagemMesesReais, catBStats, medias, ultimaBase, avisos: [...new Set(avisos)] };
 }
 
 function round1(n) {
@@ -327,5 +287,5 @@ function round1(n) {
 
 /** Achata mesAMes num único array de rubricas, para alimentar o motor de cálculo. */
 export function achatarRubricasDoAno(mesAMes) {
-  return mesAMes.flatMap((m) => m.rubricas);
+  return (Array.isArray(mesAMes) ? mesAMes : []).flatMap((m) => (Array.isArray(m?.rubricas) ? m.rubricas : []));
 }
