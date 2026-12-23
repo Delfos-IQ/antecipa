@@ -1,59 +1,51 @@
 // parsers/parser-talao.js
-// Parser de talão de vencimento — regras específicas (secção 6.1).
+// Parser de talão de vencimento. Formato de referência: rubricas
+// numeradas tipo "101-001", cada uma com descrição, data e um ou dois
+// valores. Trabalha sobre o texto reconstruído em ordem de leitura por
+// parsers/pdf-text.js, que separa tabelas lado a lado (Abonos/Descontos)
+// em linhas independentes e marca as da coluna direita com "»".
 //
-// Formato de referência: rubricas numeradas tipo "101-001", "211-002",
-// "700-009", cada uma com descrição, quantidade (opcional), data, e um
-// ou dois valores. Trabalha sobre o texto já reconstruído em ordem de
-// leitura por parsers/pdf-text.js — que separa tabelas lado a lado
-// (Abonos / Descontos) em linhas independentes e marca as da coluna
-// direita com "»" (ver MARCADOR_COLUNA_DIREITA).
+// O que a app extrai é um conjunto de agregados — bruto, IRS retido,
+// Segurança Social, quotização sindical, ADSE e líquido. A ADSE é
+// contribuição obrigatória para um subsistema legal de saúde e soma-se
+// à Segurança Social para a dedução específica de Categoria A
+// (art.º 25º/1-2 CIRS). A quotização para uma ordem profissional é
+// diferente: não vem do talão mensal, é um campo manual em Perfil
+// (`pessoas[i].quotizacaoOrdemProfissionalAnual`) que eleva o teto da
+// dedução específica (art.º 25º/4 CIRS). A quotização sindical ativa a
+// majoração do art.º 25º/1-c CIRS.
 //
-// O que a app precisa de um talão, na prática, é um pequeno conjunto de
-// números agregados — bruto, IRS retido, Segurança Social, quotização
-// sindical, ADSE, líquido (ver ui/components/confirmacao.js e
-// engine/calculo-irs.js). CONFIRMADO (22/09/2026, contra os 12 talões
-// reais de 2025 do utilizador e a sua declaração/Demonstração de Liquidação
-// reais): "adse" (categoriaADSE) é mesmo ADSE a sério (contribuição
-// obrigatória para o subsistema legal de saúde, ~3,5% do bruto neste
-// caso) — soma-se à Segurança Social para a dedução específica de
-// Categoria A (art.º 25º/1-2 CIRS), exatamente como esta categoria
-// sempre pretendeu. A quotização a uma ORDEM PROFISSIONAL (ex.: Ordem
-// dos Enfermeiros) é uma coisa bem diferente — não aparece em nenhum
-// talão mensal (paga-se à parte) e por isso NÃO vem daqui: é um campo
-// manual em Perfil (`pessoas[i].quotizacaoOrdemProfissionalAnual`), que
-// eleva o teto da dedução específica até 9×IAS (art.º 25º/4 CIRS) — ver
-// o comentário completo em calcularDeducoesEspecificas(),
-// engine/calculo-irs.js. A quotização sindical ativa a majoração de
-// 100% do art.º 25º/1-c CIRS. O parsing linha a linha abaixo classifica
-// cada desconto numa destas categorias e soma;
-// os totais impressos no documento ("Total Ilíquido/Descontos/Líquido")
-// têm prioridade sobre a soma quando existem, por serem uma leitura
-// direta em vez de somar dezenas de linhas.
+// Os totais impressos no documento têm prioridade sobre a soma das
+// linhas, mas divergências entre ambos geram aviso e baixam a confiança
+// (ver parsearTalao). `correcoes` é o mapa de classificações aprendidas
+// por entidade, sobreposto à classificação automática por regex.
 //
-// `correcoes` (opcional): mapa chaveDescricao(descrição) → categoria,
-// aprendido no ecrã de confirmação quando o utilizador reclassifica uma
-// linha (ver storage/db.js: getModeloEntidade/guardarCorrecoesEntidade).
-// Sobrepõe-se à classificação automática por regex.
-//
-// O resultado NUNCA é gravado diretamente — passa sempre pelo ecrã de
-// confirmação editável (secção 6.3 / ui/confirmacao.js) antes de persistir.
+// O resultado nunca é gravado diretamente: passa sempre pelo ecrã de
+// confirmação editável antes de persistir.
 
 import { MARCADOR_COLUNA_DIREITA } from "./pdf-text.js";
 
+export const LIMITE_TEXTO_PARSER = 1_000_000;
+const LIMITE_LINHAS = 20_000;
+const LIMITE_COMPRIMENTO_LINHA = 500;
+const LIMITE_RUBRICAS = 2_000;
+const LIMITE_VALOR = 10_000_000;
+
+// Remove caracteres de controlo e de direção bidirecional de texto livre
+// vindo do documento, para não confundir a leitura na confirmação.
+export function sanearTextoDocumento(texto, maximo = 200) {
+  return String(texto ?? "")
+    .replace(/[\u0000-\u001F\u007F-\u009F\u200E\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, "")
+    .slice(0, maximo)
+    .trim();
+}
+
 // Uma linha de rubrica, já reconstruída em ordem de leitura, tem a forma:
 //   [»]CÓD SUBCÓD DESCRIÇÃO... DD/MM [a)] NÚM [NÚM [NÚM]]
-// Cada NÚM pode vir com um "-" à frente (ex.: "-67,07", "-5,00") — isto
-// acontece em linhas de REGULARIZAÇÃO/correção (ex.: "Irs - Trabalho
-// Suplementar" ou "S.S.-regime geral" com incidência negativa, quando a
-// entidade corrige um mês anterior). BUG real encontrado em 20/10/2026
-// (utilizador comparou o Dashboard contra a sua própria tabela mensal e o
-// líquido acumulado não batia certo — rastreado até ao talão de
-// Agosto/2026 de um dos titulares): sem o "-?" abaixo, estas linhas
-// simplesmente não batiam com a regex e eram descartadas em silêncio —
-// nem apareciam no ecrã de confirmação, nem entravam em nenhuma conta.
-// Como a linha descartada era sempre uma CORREÇÃO (reduz um desconto já
-// lançado), perdê-la faz o total de descontos ficar sempre a mais e o
-// líquido a menos do que devia — nunca ao contrário.
+// Cada NÚM pode vir com um "-" à frente: acontece em linhas de
+// regularização/correção, quando a entidade corrige um mês anterior.
+// Sem o "-?" na regex, essas linhas não batiam e eram descartadas em
+// silêncio, inflacionando os descontos e reduzindo o líquido.
 const REGEX_LINHA_RUBRICA =
   /^(»)?\s*(\d{3})[\s-]?(\d{3})\s+(.+?)\s+(\d{2}\/\d{2})\s*(?:[a-z]\)\s*)?((?:-?[\d.]+,\d{2}\s*){1,3})$/;
 
@@ -73,9 +65,19 @@ const MESES_PT = {
 
 function paraNumero(valorTexto) {
   if (!valorTexto) return null;
-  const limpo = String(valorTexto).trim().replace(/\./g, "").replace(",", ".");
+  const texto = String(valorTexto).trim().slice(0, 30);
+  const limpo = texto.replace(/\./g, "").replace(",", ".");
   const n = parseFloat(limpo);
-  return Number.isFinite(n) ? n : null;
+  return Number.isFinite(n) && Math.abs(n) <= LIMITE_VALOR ? n : null;
+}
+
+// Todos os valores distintos que uma etiqueta crítica apresenta no
+// documento. Mais do que um valor distinto = possível texto duplicado/
+// escondido a tentar ganhar ao valor visível: avisa-se na confirmação.
+function valoresDistintos(texto, regex) {
+  const valores = new Set();
+  for (const m of texto.matchAll(regex)) valores.add(m[1]);
+  return [...valores];
 }
 
 function arredondar(n) {
@@ -87,7 +89,8 @@ function arredondar(n) {
 // muda de mês para mês) e dígitos/pontuação, para que a mesma rubrica
 // continue a corresponder mesmo com um valor percentual diferente.
 export function chaveDescricao(descricao) {
-  return (descricao ?? "")
+  return String(descricao ?? "")
+    .slice(0, 200)
     .replace(/\([^)]*\)/g, "")
     .replace(/[0-9.,%]/g, "")
     .replace(/\s+/g, " ")
@@ -122,13 +125,13 @@ function extrairMetadados(texto) {
   const mes = mesNome ? MESES_PT[mesNome] ?? null : null;
 
   return {
-    nome,
+    nome: nome ? sanearTextoDocumento(nome, 120) : null,
     nif,
-    categoriaProfissional,
+    categoriaProfissional: categoriaProfissional ? sanearTextoDocumento(categoriaProfissional, 80) : null,
     mes,
     ano: relativoA ? Number(relativoA[1]) : null,
     taxaIrsMensal: taxaIrsMensal ? paraNumero(taxaIrsMensal) / 100 : null,
-    situacaoFamiliarDeclarada: situacaoFamiliar,
+    situacaoFamiliarDeclarada: situacaoFamiliar ? sanearTextoDocumento(situacaoFamiliar, 40) : null,
   };
 }
 
@@ -191,20 +194,62 @@ function calcularResumo(rubricas, totais) {
  * @param {Object} [correcoes] - mapa chaveDescricao(descrição) → categoria, aprendido para esta entidade
  * @returns {{metadados: Object, resumo: Object, linhasDesconto: Array, confianca: "alta"|"media"|"baixa"}}
  */
-export function parsearTalao(texto, correcoes = {}) {
+export function parsearTalao(textoBruto, correcoes = {}) {
+  const avisos = [];
+  let texto = typeof textoBruto === "string" ? textoBruto : "";
+  if (texto.length > LIMITE_TEXTO_PARSER) {
+    texto = texto.slice(0, LIMITE_TEXTO_PARSER);
+    avisos.push("Documento com texto a mais: leitura truncada. Confira os valores contra o documento.");
+  }
   const metadados = extrairMetadados(texto);
   const totais = extrairTotais(texto);
 
-  const rubricas = [];
-  for (const linha of texto.split("\n")) {
-    const rubrica = parsearLinhaRubrica(linha, correcoes);
-    if (rubrica) rubricas.push(rubrica);
+  // Etiquetas críticas duplicadas com valores distintos: o primeiro
+  // valor continua a ser o usado, mas a discrepância fica visível.
+  for (const [rotulo, regex] of [
+    ["Total Ilíquido", /Total\s*Il[íi]quido\s+([\d.,]+)/gi],
+    ["Total Descontos", /Total\s*Descontos\s+([\d.,]+)/gi],
+    ["Total Líquido", /Total\s*L[íi]quido\s+([\d.,]+)/gi],
+    ["NIF", /\bNIF\s*[:\s]\s*(\d{9})/gi],
+  ]) {
+    const distintos = valoresDistintos(texto, regex);
+    if (distintos.length > 1) {
+      avisos.push(`O documento apresenta valores diferentes para "${rotulo}". Confira qual é o correto na pré-visualização.`);
+    }
   }
 
+  const rubricas = [];
+  const linhas = texto.split("\n").slice(0, LIMITE_LINHAS);
+  for (const linha of linhas) {
+    if (linha.length > LIMITE_COMPRIMENTO_LINHA) continue;
+    const rubrica = parsearLinhaRubrica(linha, correcoes);
+    if (rubrica) rubricas.push(rubrica);
+    if (rubricas.length >= LIMITE_RUBRICAS) break;
+  }
+  for (const r of rubricas) r.descricao = sanearTextoDocumento(r.descricao, 200);
+
   const resumo = calcularResumo(rubricas, totais);
-  // Linhas de desconto classificadas, para o ecrã de confirmação mostrar a
-  // correspondência ao lado do documento e permitir corrigi-la.
   const linhasDesconto = rubricas.filter((r) => r.tipo === "desconto");
+
+  // Totais impressos contra a soma das linhas lidas: divergência além
+  // de cêntimos baixa a confiança e fica registada para a confirmação.
+  const somaAbonosLinhas = arredondar(
+    rubricas.filter((r) => r.tipo === "abono").reduce((soma, r) => soma + r.valorComRedu, 0)
+  );
+  const somaDescontosLinhas = arredondar(linhasDesconto.reduce((soma, r) => soma + r.valorComRedu, 0));
+  const somasLinhas = { abonos: somaAbonosLinhas, descontos: somaDescontosLinhas };
+  let discrepanciaTotais = false;
+  if (totais.iliquido !== null && rubricas.length && Math.abs(totais.iliquido - somaAbonosLinhas) > 0.02) {
+    discrepanciaTotais = true;
+    avisos.push("O Total Ilíquido do documento não bate com a soma das linhas de abono lidas. Confira os valores.");
+  }
+  if (totais.descontos !== null && linhasDesconto.length && Math.abs(totais.descontos - somaDescontosLinhas) > 0.02) {
+    discrepanciaTotais = true;
+    avisos.push("O Total Descontos do documento não bate com a soma das linhas de desconto lidas. Confira os valores.");
+  }
+  if (metadados.mes === null || metadados.ano === null) {
+    avisos.push("Não foi possível ler o mês/ano do documento: confirme que está a carregá-lo no mês certo.");
+  }
 
   const somaDescontos = arredondar(
     resumo.irsRetido + resumo.segurancaSocial + resumo.sindicato + resumo.adse + resumo.outrosDescontos
@@ -213,7 +258,7 @@ export function parsearTalao(texto, correcoes = {}) {
     resumo.bruto !== null && resumo.liquido !== null && Math.abs(resumo.bruto - somaDescontos - resumo.liquido) < 0.02;
 
   let confianca;
-  if (totais.iliquido !== null && totais.descontos !== null && totais.liquido !== null && bateCerto) {
+  if (totais.iliquido !== null && totais.descontos !== null && totais.liquido !== null && bateCerto && !discrepanciaTotais) {
     confianca = "alta";
   } else if (resumo.bruto !== null && resumo.liquido !== null) {
     confianca = "media";
@@ -221,5 +266,5 @@ export function parsearTalao(texto, correcoes = {}) {
     confianca = "baixa";
   }
 
-  return { metadados, resumo, linhasDesconto, confianca };
+  return { metadados, resumo, linhasDesconto, confianca, avisos, totais, somasLinhas };
 }
