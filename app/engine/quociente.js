@@ -1,23 +1,14 @@
 // engine/quociente.js
-// Cálculo de quociente familiar fora do motor principal, para uso leve na
-// UI (ex.: pré-visualização no onboarding, sem precisar de rubricas).
-// A versão usada no cálculo oficial vive em calculo-irs.js e lê os
-// mesmos parâmetros da tabela fiscal — mantém-se coerência às duas.
-
+// Pré-visualização leve do quociente familiar (art.º 69.º CIRS) para o
+// onboarding: conjunta 2+0,3N; separada 1+0,15N; monoparental/outro
+// titular único 1+0,3N. Os tetos à redução de coleta só se aplicam no
+// motor principal.
 import { obterTabelaFiscal } from "../data/legislacao-2026.js";
 
-export function quocienteEstimado({ regime, anoFiscal = new Date().getFullYear() }) {
-  // BUG corrigido (04/09/2026, relatado pelo Dani — "el cuociente familiar
-  // estimado aparece NaN"): esta função multiplicava numDependentes por
-  // tabela.quociente.porDependente, um campo que nunca existiu em
-  // legislacao-2026.js — e por boa razão: desde a Lei n.º 7-A/2016 (art.º
-  // 69º CIRS) os dependentes NÃO alteram o quociente familiar, que é
-  // sempre 1,00 (individual) ou 2,00 (conjunta), como já documentado e já
-  // implementado corretamente em calculo-irs.js (calcularQuocienteFamiliar).
-  // `numDependentes * undefined` dava sempre NaN (mesmo com 0 dependentes),
-  // daí o "NaN" visível no onboarding assim que o utilizador chegava a este
-  // ecrã. Esta versão leve passa a espelhar exatamente a regra oficial:
-  // o quociente depende só do regime, nunca do número de dependentes.
+export function quocienteEstimado({ regime, numDependentes = 0, monoparental = false, anoFiscal = new Date().getFullYear() }) {
   const tabela = obterTabelaFiscal(anoFiscal);
-  return regime === "conjunta" ? tabela.quociente.base.conjunta : tabela.quociente.base.individual;
+  const tipo = regime === "conjunta" ? "conjunta" : regime === "separada" ? "separada" : monoparental ? "monoparental" : "individual";
+  const base = tipo === "conjunta" ? tabela.quociente.base.conjunta : tabela.quociente.base.individual;
+  const acrescimo = (tabela.quociente.acrescimoPorMembro?.[tipo] ?? 0) * Math.max(0, numDependentes || 0);
+  return Math.round((base + acrescimo) * 100) / 100;
 }

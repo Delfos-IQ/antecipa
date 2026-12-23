@@ -38,7 +38,7 @@ export function projetarAno({ documentosReais, ajustesManuais, anoFiscal, ativid
 
   // Extrai série de remuneração base A por mês real, para repetir o último valor.
   //
-  // Correção crítica (reportado pelo Dani, set/2026): o regex abaixo só
+  // Correção crítica (reportado pelo utilizador, set/2026): o regex abaixo só
   // reconhecia "Remuneração base" — mas ui/components/confirmacao.js
   // (rubricasFinaisDoResumo) grava SEMPRE o bruto do talão com a descrição
   // "Vencimento bruto" (é a única forma como a app real produz esta
@@ -54,7 +54,7 @@ export function projetarAno({ documentosReais, ajustesManuais, anoFiscal, ativid
   const categoriaB = [];
   // Bruto e descontos reais de Categoria A, para calcular uma TAXA EFETIVA
   // MÉDIA (desconto ÷ bruto) por tipo de desconto — ver bloco "Descontos de
-  // Categoria A" abaixo (21/09/2026, reportado pelo Dani: "continuo sin
+  // Categoria A" abaixo (21/09/2026, reportado pelo utilizador: "continuo sin
   // saber si estimas las diferentes rúbricas [IRS retido, SS, sindicato,
   // ADSE] y las incluyes en el cálculo" — resposta honesta na altura foi
   // que NÃO, só o bruto era projetado).
@@ -113,7 +113,7 @@ export function projetarAno({ documentosReais, ajustesManuais, anoFiscal, ativid
       : { irs: 0, ss: 0, sindicato: 0, adse: 0 };
 
   // Retenção na fonte estimada para os meses de Categoria B ainda SEM
-  // documento real (04/09/2026, a pedido do Dani). Antes desta alteração,
+  // documento real (04/09/2026, a pedido do utilizador). Antes desta alteração,
   // meses projetados de Categoria B só recebiam o rendimento bruto
   // (abono), nunca uma retenção — o que subestimava sistematicamente as
   // "Retenções na Fonte acumuladas" (linha 10) para quem tem recibos
@@ -136,7 +136,7 @@ export function projetarAno({ documentosReais, ajustesManuais, anoFiscal, ativid
 
   for (let mes = 1; mes <= 12; mes++) {
     if (mesesComReal.has(mes)) {
-      // Correção (reportado pelo Dani, set/2026): quando uma pessoa tem MAIS DE
+      // Correção (reportado pelo utilizador, set/2026): quando uma pessoa tem MAIS DE
       // UM documento no mesmo mês (ex.: talão + recibo verde, ou dois recibos
       // verdes), usar apenas .find() pegava só o primeiro documento desse mês e
       // descartava silenciosamente os restantes do cálculo real — mesmo esses
@@ -154,7 +154,7 @@ export function projetarAno({ documentosReais, ajustesManuais, anoFiscal, ativid
 
     // Vencimento bruto — repete o último valor real conhecido. A
     // descrição diz "Vencimento bruto", não "Remuneração base" (21/09/2026,
-    // pergunta direta do Dani: "en la proyección sería 'remuneracion base'
+    // pergunta direta do utilizador: "en la proyección sería 'remuneracion base'
     // o 'vencimento bruto'?") — porque é EXATAMENTE isso que está a
     // repetir: o bruto agregado de um mês real inteiro (ver
     // ui/components/confirmacao.js, rubricasFinaisDoResumo, que é quem
@@ -167,7 +167,7 @@ export function projetarAno({ documentosReais, ajustesManuais, anoFiscal, ativid
     const compBase = "remuneracao_base";
     const temAjusteBase = ajustePorComponente.has(compBase);
     const valorBase = temAjusteBase ? ajustePorComponente.get(compBase).valorAjustado : ultimaBase;
-    // CORRIGIDO 21/09/2026 (relatado pelo Dani: "las tarjetas proyectadas ya
+    // CORRIGIDO 21/09/2026 (relatado pelo utilizador: "las tarjetas proyectadas ya
     // no estan expandidas"): a condição era `valorBase > 0`, o que fazia
     // sentido enquanto só existia o valor automático (ultimaBase) — sem
     // nenhum documento real ainda, não há nada para mostrar. Mas agora que
@@ -211,7 +211,7 @@ export function projetarAno({ documentosReais, ajustesManuais, anoFiscal, ativid
 
     // Subsídios de férias/Natal — calculados a partir da base conhecida,
     // atribuídos apenas aos meses legais (não promediados pelos outros
-    // meses), MAS editáveis (22/09/2026, pedido do Dani depois de
+    // meses), MAS editáveis (22/09/2026, pedido do utilizador depois de
     // verificar que "com projeção, tudo a 0€" não batia certo com "só
     // dados reais" — a diferença era exatamente este subsídio, que até
     // aqui não tinha campo nenhum na interface). Duas razões reais para

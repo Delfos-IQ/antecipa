@@ -16,7 +16,7 @@ export const round2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
 export const sum = (arr, fn) => arr.reduce((acc, x, i) => acc + (fn ? fn(x, i) : x), 0);
 
 // Soma os valores de um mapa pessoaId→valor (ex.: deducoesColeta.saudePorPessoa).
-// 20/10/2026 (pedido do Dani: ecrã de Deduções por pessoa, como no e-Fatura
+// 20/10/2026 (pedido do utilizador: ecrã de Deduções por pessoa, como no e-Fatura
 // — ver ui/ventana-deducoes.js): saúde/educação/despesas gerais/exigência
 // de fatura deixam de ter só um campo "próprio" + um campo "dependentes"
 // (lumped, todos os filhos juntos) e passam a ter uma entrada por pessoa
@@ -28,3 +28,19 @@ export const sum = (arr, fn) => arr.reduce((acc, x, i) => acc + (fn ? fn(x, i) :
 // migrados — ver a migração em ui/ventana-deducoes.js — por isso cada
 // submódulo de dedução soma SEMPRE os dois: soma(mapa) + camposAntigos.
 export const somaMapa = (mapa) => Object.values(mapa || {}).reduce((acc, v) => acc + (Number(v) || 0), 0);
+
+// Base de despesas por pessoa ponderada pelo regime (auditoria P0):
+// conjunta/individual somam tudo; separada conta 100% das despesas do
+// próprio titular (chave "p:<id>") e 50% das dos dependentes ("d:<id>"),
+// excluindo as do outro titular — evita duplicar bases/tetos entre as
+// duas declarações separadas.
+export function baseMapaPorRegime(mapa, { regime, pessoaPropriaId } = {}) {
+  let total = 0;
+  for (const [chave, valor] of Object.entries(mapa || {})) {
+    const v = Number(valor) || 0;
+    if (regime !== "separada") total += v;
+    else if (chave === `p:${pessoaPropriaId}`) total += v;
+    else if (chave.startsWith("d:")) total += v / 2;
+  }
+  return total;
+}

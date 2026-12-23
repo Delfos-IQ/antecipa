@@ -1,16 +1,9 @@
 // engine/calculo-irs.js
-// Motor de cálculo do IRS — replica linha a linha a estrutura da
-// Demonstração de Liquidação de IRS da Autoridade Tributária.
-//
-// Este ficheiro é a peça "auditável" do Antecipa: cada função corresponde
-// a um número da lista da secção 5 do prompt de build, e cada resultado
-// devolve também `linhaOficial` (a referência à numeração da Demonstração)
-// e `referenciaLegal` para que a UI (Ventana 14 → "Ver cálculo completo")
-// possa mostrar a proveniência de cada valor.
-//
-// Regra de ouro: isto é um motor de REPLICAÇÃO EXATA, não de estimativa.
-// Se o resultado não bater com uma Demonstração de Liquidação real, o
-// erro está aqui — depurar linha a linha (ver secção 12 do prompt).
+// Motor de simulação do IRS (Portugal continental, residentes), com a
+// estrutura da Demonstração de Liquidação da AT como referência de
+// apresentação. É uma SIMULAÇÃO orientativa com âmbito limitado (ver
+// exclusões na UI/README): não é uma réplica exata da liquidação
+// oficial nem substitui a declaração no Portal das Finanças.
 
 import { obterTabelaFiscal } from "../data/legislacao-2026.js";
 import { round2, sum } from "./numero.js";
@@ -28,6 +21,9 @@ import { valorDeducaoLares, calcularDeducaoLares } from "./deducoes/lares.js";
 import { calcularDonativos } from "./deducoes/donativos.js";
 import { calcularTrabalhoDomestico } from "./deducoes/trabalho-domestico.js";
 import { calcularLimiteAgregadoDeducoes } from "./deducoes/limite-agregado.js";
+import { calcularPensoesAlimentos } from "./deducoes/pensoes-alimentos.js";
+import { avaliarDependentes, avaliarAscendentes } from "./deducoes/elegibilidade.js";
+import { tetoPprPorIdade } from "./deducoes/ppr.js";
 
 // `valorDeducaoPorDependente`/`valorDeducaoAscendente`/`valorDeducaoLares`
 // vivem agora em engine/deducoes/ (split de 13/10/2026, ver comentário
@@ -87,6 +83,10 @@ const CHAVE_COEFICIENTE_POR_ATIVIDADE = {
   tabelaAnexa151: "prestacaoServicosTabelaAnexa",
   vendaMercadorias: "vendaMercadorias",
   propriedadeIntelectual: "outrosRendimentosCapitaisEPrediais",
+  subsidiosNaoExploracao: "subsidiosNaoDestinadosExploracao",
+  subsidiosExploracaoOutros: "subsidiosExploracaoEOutros",
+  alojamentoLocalContencao: "alojamentoLocalZonaContencao",
+  servicosEntidadeRelacionada: "servicosEntidadeRelacionada",
 };
 
 function calcularDeducoesEspecificas({
@@ -96,8 +96,21 @@ function calcularDeducoesEspecificas({
   coeficienteB,
   atividadesCategoriaB = [],
   quotizacoesOrdemProfissional = [],
+  pessoas = [],
 }) {
   let deducaoA = 0;
+  const detalhePorPessoa = rubricasPorPessoa.map(() => ({
+    brutoA: 0, brutoB: 0, brutoTotal: 0, deducaoA: 0, deducaoB: 0, coeficienteB: null,
+  }));
+  rubricasPorPessoa.forEach((rubricas, i) => {
+    for (const r of rubricas) {
+      if (r.tipo !== "abono") continue;
+      const v = r.valorComRedu ?? r.valorSemRedu ?? 0;
+      detalhePorPessoa[i].brutoTotal += v;
+      if (r.categoria === "A") detalhePorPessoa[i].brutoA += v;
+      if (r.categoria === "B") detalhePorPessoa[i].brutoB += v;
+    }
+  });
   const majoracao = tabela.majoracaoQuotizacaoSindical ?? { percentagem: 1, limitePercentagemRendimentoBruto: 0.01 };
   rubricasPorPessoa.forEach((rubricas, indicePessoa) => {
     const rendimentoBrutoCategoriaAPessoa = rubricas
@@ -119,7 +132,7 @@ function calcularDeducoesEspecificas({
     // teto depois), o que cortava a dedução sempre que a quota paga já
     // excedia sozinha metade do teto — mesmo quando a quota em si (sem
     // duplicar) estava bem dentro do limite de 1%. Confirmado com uma
-    // Demonstração de Liquidação real (2025): só a ordem correta (teto
+    // documento de referência anonimizado (2025): só a ordem correta (teto
     // antes de duplicar) reproduz o valor real de "Deduções Específicas"
     // reportado pela AT.
     const quotaSindicalDentroDoLimite = Math.min(quotaSindicalPaga, rendimentoBrutoCategoriaAPessoa * majoracao.limitePercentagemRendimentoBruto);
@@ -141,18 +154,17 @@ function calcularDeducoesEspecificas({
     // reconcilia se se usarem as contribuições reais de SS de cada
     // sujeito passivo (ambas acima do valor fixo da tabela desse ano),
     // não o valor fixo.
-    // CORRIGIDO 22/09/2026 (2ª volta, com os 12 talões reais de 2025 do
-    // Dani): `categoriaADSE` (a linha "Adse (inc.S.Férias e S.Natal) (3,5%)"
+    // CORRIGIDO 22/09/2026 (2ª volta, com os talões de referência anonimizados): `categoriaADSE` (a linha "Adse (inc.S.Férias e S.Natal) (3,5%)"
     // de cada talão) ENTRA aqui, somada à SS — não fica de fora como uma
     // versão anterior deste comentário concluiu. Prova: somei os 12 talões
-    // reais mês a mês — SS sozinha dá 6.559,41€, ADSE sozinha dá 1.357,41€,
-    // e a SOMA das duas (7.916,82€) bate EXATO com a coluna "Contribuições"
-    // do quadro 4A da declaração real do Dani. Ou seja, essa coluna oficial
+    // reais mês a mês — SS e ADSE somadas correspondem à coluna
+    // "Contribuições"
+    // do quadro 4A da declaração de referência anonimizada. Ou seja, essa coluna oficial
     // já é SS+ADSE combinadas — não é só SS. A tentativa anterior (excluir
     // o ADSE) só "batia certo" porque o script de auditoria dessa sessão
     // usava o valor da coluna "Contribuições" diretamente do documento
     // (já com o ADSE lá dentro) e testava separadamente SOMAR o valor da
-    // Ordem profissional (108€, um valor bem mais pequeno, de outra
+    // Ordem profissional (um valor bem mais pequeno, de outra
     // origem) — daí a confusão entre os dois. Ver quotizacoesOrdemProfissional
     // abaixo para a quotização de ordem profissional a sério.
     const contribuicoesObrigatoriasPessoa = rubricas
@@ -161,19 +173,18 @@ function calcularDeducoesEspecificas({
     const baseSemOrdemPessoa = Math.max(tabela.deducaoEspecificaCategoriaA.valorFixo, contribuicoesObrigatoriasPessoa);
 
     // Quotização para ordem profissional (art.º 25º/4 CIRS) — mecanismo
-    // DISTINTO do anterior, e com uma origem de dados DIFERENTE: os 108€/
-    // 108€ do quadro 4C (código 422) da declaração real do Dani e da Vera
+    // DISTINTO do anterior, e com uma origem de dados DIFERENTE: os valores do quadro 4C (código 422) de uma declaração de referência
     // não aparecem em NENHUM dos 12 talões mensais de 2025 (confirmado
     // linha a linha) — é um valor pago à parte (não por retenção em folha),
     // por isso não pode vir do parser de talões como `categoriaADSE` (essa
-    // categoria é a ADSE a sério, ver acima). A pedido do Dani (22/09/2026:
+    // categoria é a ADSE a sério, ver acima). A pedido do utilizador (22/09/2026:
     // "la ordem profesional... tendrian que estar en el perfil. No todas
     // las personas la tienen"), este valor passa a ser um campo manual por
     // pessoa em Perfil (`pessoas[i].quotizacaoOrdemProfissionalAnual`, €/
     // ano), não algo derivado de rubricas. Eleva o teto da dedução de base
     // até um máximo de 75% de 12×IAS (9×IAS), e só quando esse teto ainda
     // não foi atingido por outra via (ex.: SS+ADSE já acima dele sozinhas,
-    // como acontece no caso real do Dani e da Vera — a quotização da Ordem
+    // como acontece no caso sintético e da segundo titular — a quotização da Ordem
     // não muda nada no resultado deles, o que bate com a Demonstração de
     // Liquidação real).
     const quotizacaoOrdemProfissionalPessoa = quotizacoesOrdemProfissional[indicePessoa] || 0;
@@ -184,11 +195,13 @@ function calcularDeducoesEspecificas({
         ? baseSemOrdemPessoa
         : Math.min(baseSemOrdemPessoa + quotizacaoOrdemProfissionalPessoa, tetoElevadoOrdensProfissionais);
 
-    deducaoA += baseDeducaoA + Math.max(0, deducaoSindical);
+    const dedAPessoa = baseDeducaoA + Math.max(0, deducaoSindical);
+    deducaoA += dedAPessoa;
+    detalhePorPessoa[indicePessoa].deducaoA = round2(dedAPessoa);
   });
 
   // Categoria B: coeficiente aplicado PESSOA A PESSOA (04/09/2026, a pedido
-  // do Dani) — antes desta alteração usava-se um único coeficiente (por
+  // do utilizador) — antes desta alteração usava-se um único coeficiente (por
   // omissão, prestacaoServicosGeral=0,35) para o total combinado de
   // Categoria B do agregado, o que estava errado para quem exerce uma
   // atividade da tabela do art.º 151º (coeficiente 0,75). `coeficienteB`
@@ -197,43 +210,47 @@ function calcularDeducoesEspecificas({
   // sobre a atividade escolhida em Perfil — aplicado a TODAS as pessoas por
   // igual, tal como antes.
   let deducaoB = 0;
-  let coeficienteBAplicadoResumo = coeficienteB ?? null; // só para retrocompatibilidade do campo devolvido
+  let coeficienteBAplicadoResumo = coeficienteB ?? null;
+  let acrescimoDespesasB = 0;
   rubricasPorPessoa.forEach((rubricas, i) => {
-    const categoriaBPessoa = rubricas
-      .filter((r) => r.tipo === "abono" && r.categoria === "B")
-      .reduce((s, r) => s + (r.valorComRedu ?? r.valorSemRedu ?? 0), 0);
+    const categoriaBPessoa = detalhePorPessoa[i].brutoB;
     if (categoriaBPessoa <= 0) return;
-
     const chaveAtividade = CHAVE_COEFICIENTE_POR_ATIVIDADE[atividadesCategoriaB[i]];
     const coefPessoa =
       coeficienteB ?? (chaveAtividade && tabela.coeficientesSimplificadoB[chaveAtividade] != null
         ? tabela.coeficientesSimplificadoB[chaveAtividade]
         : tabela.coeficientesSimplificadoB.prestacaoServicosGeral);
     if (coeficienteBAplicadoResumo == null) coeficienteBAplicadoResumo = coefPessoa;
-
-    // CORRIGIDO 21/09/2026: o "mínimo garantido" (15% do rendimento bruto
-    // de Categoria B, art.º 31º/1 CIRS) já era CALCULADO (minimoGarantido,
-    // abaixo) mas nunca era efetivamente aplicado à dedução — deducaoB
-    // ficava sempre no valor do coeficiente normal, mesmo quando esse
-    // coeficiente dava uma dedução menor que os 15% mínimos garantidos por
-    // lei (relevante sobretudo para outrosRendimentosCapitaisEPrediais,
-    // coeficiente 0,95 → dedução normal de só 5%, abaixo do mínimo de 15%).
-    // O efeito prático do bug era cobrar IRS a mais a quem exerce essas
-    // atividades — nunca a menos — por isso não explica por si só o caso
-    // do Dani (mais rendimento sem descer o reembolso), mas é um erro real
-    // que se aplica pessoa a pessoa, tal como a dedução em si.
-    const minimoGarantidoPessoa = categoriaBPessoa * tabela.coeficientesSimplificadoB.minimoGarantidoPercentagem;
-    deducaoB += Math.max(categoriaBPessoa * (1 - coefPessoa), minimoGarantidoPessoa, 0);
+    detalhePorPessoa[i].coeficienteB = coefPessoa;
+    // Coletável = coeficiente × bruto (0,95 → 95%, sem dedução mínima
+    // garantida). Para 0,75/0,35: se as despesas comprovadas ligadas à
+    // atividade forem inferiores a 15% do bruto de serviços, a
+    // diferença ACRESCE ao coletável; contribuições obrigatórias para
+    // a Segurança Social só deduzem na parte que excede 10% do bruto.
+    let coletavelB = categoriaBPessoa * coefPessoa;
+    if (coefPessoa === 0.75 || coefPessoa === 0.35) {
+      const despesasComprovadas = Number(pessoas[i]?.despesasComprovadasCategoriaBAnual) || 0;
+      const exigido = categoriaBPessoa * (tabela.coeficientesSimplificadoB.despesasComprovadasPercentagem ?? 0.15);
+      const acrescimo = Math.max(0, exigido - despesasComprovadas);
+      acrescimoDespesasB += acrescimo;
+      coletavelB += acrescimo;
+      const ssB = Number(pessoas[i]?.contribuicoesSegurancaSocialCategoriaBAnual) || 0;
+      coletavelB -= Math.max(0, ssB - categoriaBPessoa * 0.1);
+    }
+    coletavelB = Math.max(0, coletavelB);
+    const dedBPessoa = categoriaBPessoa - coletavelB;
+    deducaoB += dedBPessoa;
+    detalhePorPessoa[i].deducaoB = round2(dedBPessoa);
   });
 
-  const minimoGarantido = rendimentoGlobal.categoriaB * tabela.coeficientesSimplificadoB.minimoGarantidoPercentagem;
 
   return {
     linhaOficial: 2,
     referenciaLegal: "art.º 25º CIRS (Cat. A) / art.º 31º CIRS (Cat. B, regime simplificado)",
     categoriaA: round2(deducaoA),
     categoriaB: round2(deducaoB),
-    minimoGarantidoB: round2(minimoGarantido),
+    acrescimoDespesasCategoriaB: round2(acrescimoDespesasB),
+    detalhePorPessoa,
     coeficienteBAplicado: coeficienteBAplicadoResumo ?? tabela.coeficientesSimplificadoB.prestacaoServicosGeral,
     total: round2(deducaoA + deducaoB),
   };
@@ -260,7 +277,7 @@ function calcularRendimentoColetavel({ rendimentoGlobal, deducoesEspecificas, pe
  * suavizar a progressividade quando o valor se reporta a mais do que um
  * ano). Caso raro (sem campo próprio na UI ainda — só chega aqui se um
  * chamador o passar diretamente), mas modelado com precisão porque uma
- * Demonstração de Liquidação real (2025) o mostrou em ação e permitiu
+ * documento de referência anonimizado (2025) o mostrou em ação e permitiu
  * confirmar as DUAS componentes separadas que o art.º 74º exige:
  *
  * - "quociente" (linha 7 da Demonstração real, "Quociente rendimentos anos
@@ -290,44 +307,37 @@ function calcularAjusteRendimentosAnosAnteriores(input = 0) {
 }
 
 /**
- * 5. Quociente Familiar
- * CORRIGIDO (auditoria fiscal de 03/09/2026): o acréscimo de 0,5 (ou 0,25
- * em guarda partilhada) por dependente ao QUOCIENTE FAMILIAR foi revogado
- * pela Lei n.º 7-A/2016, de 30 de março (revogou os n.os 2, 4 e 5 do
- * art.º 69º CIRS). Desde então o quociente é SEMPRE 1,00 (sujeito passivo
- * único) ou 2,00 (tributação conjunta), independentemente do número de
- * dependentes — os dependentes só afetam o IRS através da dedução FIXA à
- * coleta (linha 8, art.º 78º-A: 600/726/900€, dividida a meio em guarda
- * partilhada — ver valorDeducaoPorDependente), nunca através do divisor
- * usado para calcular a taxa marginal.
- *
- * Este código chegou a implementar (e a app chegou a mostrar na UI) a
- * versão pré-2016 (quociente = base + 0,5×dependentes), o que inflacionava
- * artificialmente o divisor e subestimava o IRS de qualquer família com
- * dependentes. Confirmado por duas fontes independentes: (a) o texto
- * vigente do art.º 69º CIRS no Portal das Finanças e a CGD (Saldo
- * Positivo), que citam explicitamente a revogação de 2016; (b) uma
- * Demonstração de Liquidação de IRS REAL (sujeito passivo com dependentes,
- * dedução de dependentes de 1.800€ na linha 19 — ou seja, tem
- * dependentes), que mostra "Quociente familiar 2,00" na linha 10, sem
- * qualquer acréscimo — prova primária definitiva.
+ * 5. Quociente Familiar (art.º 69.º CIRS, auditoria P0)
+ * Conjunta: 2 + 0,3N; separada: 1 + 0,15N por declaração;
+ * monoparental/outro titular único: 1 + 0,3N. N = dependentes e
+ * ascendentes elegíveis (excluído dependente com pensão de alimentos
+ * deduzida). A redução de coleta atribuível a N tem tetos legais,
+ * aplicados em calcularImportanciaApurada.
  */
-function calcularQuocienteFamiliar({ regime, dependentes, tabela }) {
-  const base = regime === "conjunta" ? tabela.quociente.base.conjunta : tabela.quociente.base.individual;
+function calcularQuocienteFamiliar({ regime, monoparental = false, numMembros = 0, tabela }) {
+  const cfg = tabela.quociente;
+  const tipo = regime === "conjunta" ? "conjunta" : regime === "separada" ? "separada" : monoparental ? "monoparental" : "individual";
+  const base = tipo === "conjunta" ? cfg.base.conjunta : cfg.base.individual;
+  const acrescimo = (cfg.acrescimoPorMembro?.[tipo] ?? 0) * numMembros;
+  const tetos = cfg.tetosReducao?.[tipo] ?? [Infinity, Infinity, Infinity];
+  const tetoReducao = numMembros === 0 ? 0 : tetos[Math.min(numMembros, 3) - 1];
   return {
     linhaOficial: 5,
-    referenciaLegal: "art.º 69º CIRS (na redação vigente desde a Lei n.º 7-A/2016 — dependentes já não alteram o quociente)",
+    referenciaLegal: "art.º 69.º CIRS",
+    tipo,
     base,
-    dependentesConsiderados: dependentes.length,
-    somaDependentes: 0,
-    total: round2(base),
+    dependentesConsiderados: numMembros,
+    somaDependentes: round2(acrescimo),
+    tetoReducaoColeta: tetoReducao,
+    monoparental: !!monoparental,
+    total: round2(base + acrescimo),
   };
 }
 
 /**
  * 5-bis. Isenção IRS Jovem (art.º 12º-B CIRS) — ver data/legislacao-2026.js
  * para o texto legal completo (n.os 1, 3, 4, 5, 9) citado a partir do
- * Portal das Finanças. NOVO (24/09/2026, pedido do Dani).
+ * Portal das Finanças. NOVO (24/09/2026, pedido do utilizador).
  *
  * Calculada por TITULAR, não do agregado — idade e "ano do regime" são
  * factos individuais (o teto de 55×IAS é por sujeito passivo). `pessoas`/
@@ -405,21 +415,32 @@ function calcularIsencaoIrsJovem({ pessoas = [], rubricasPorPessoa = [], tabela,
  * parte tributável, isso subestimaria a taxa de quem tem mais rendimento
  * a somar-se para além da parte isenta.
  */
+function coletaComDivisor(rendimentoParaTaxa, divisor, tabela, isencaoIrsJovem) {
+  const porDivisor = divisor > 0 ? rendimentoParaTaxa / divisor : 0;
+  const escalao = tabela.escaloes.find((e) => porDivisor <= e.limite) ?? tabela.escaloes[tabela.escaloes.length - 1];
+  const coleta = Math.max(porDivisor * escalao.taxaMarginal - escalao.parcelaAbater, 0) * divisor;
+  if (isencaoIrsJovem > 0 && rendimentoParaTaxa > 0) {
+    return { coleta: (coleta / rendimentoParaTaxa) * Math.max(0, rendimentoParaTaxa - isencaoIrsJovem), escalao, porDivisor };
+  }
+  return { coleta, escalao, porDivisor };
+}
+
 function calcularImportanciaApurada({ rendimentoParaTaxa, quociente, tabela, isencaoIrsJovem = 0 }) {
-  const rendimentoPorQuociente = quociente.total > 0 ? rendimentoParaTaxa / quociente.total : 0;
-
-  const escalao =
-    tabela.escaloes.find((e) => rendimentoPorQuociente <= e.limite) ?? tabela.escaloes[tabela.escaloes.length - 1];
-
-  const coletaPorQuociente = Math.max(
-    rendimentoPorQuociente * escalao.taxaMarginal - escalao.parcelaAbater,
-    0
-  );
-  const importanciaApuradaSemIsencao = coletaPorQuociente * quociente.total;
-
-  const taxaMedia = rendimentoParaTaxa > 0 ? importanciaApuradaSemIsencao / rendimentoParaTaxa : 0;
-  const rendimentoTributavel = Math.max(0, rendimentoParaTaxa - isencaoIrsJovem);
-  const importanciaApurada = isencaoIrsJovem > 0 ? round2(taxaMedia * rendimentoTributavel) : round2(importanciaApuradaSemIsencao);
+  const comQuociente = coletaComDivisor(rendimentoParaTaxa, quociente.total, tabela, isencaoIrsJovem);
+  const rendimentoPorQuociente = comQuociente.porDivisor;
+  const escalao = comQuociente.escalao;
+  const coletaPorQuociente = quociente.total > 0 ? comQuociente.coleta / quociente.total : 0;
+  // Teto legal à redução de coleta atribuível a dependentes/ascendentes.
+  let importanciaApurada = comQuociente.coleta;
+  let reducaoQuociente = 0;
+  if (quociente.total > quociente.base) {
+    const semMembros = coletaComDivisor(rendimentoParaTaxa, quociente.base, tabela, isencaoIrsJovem).coleta;
+    reducaoQuociente = Math.max(0, semMembros - comQuociente.coleta);
+    if (reducaoQuociente > quociente.tetoReducaoColeta) {
+      importanciaApurada = semMembros - quociente.tetoReducaoColeta;
+    }
+  }
+  importanciaApurada = round2(Math.max(0, importanciaApurada));
 
   return {
     linhaOficial: 6,
@@ -431,6 +452,8 @@ function calcularImportanciaApurada({ rendimentoParaTaxa, quociente, tabela, ise
       parcelaAbater: escalao.parcelaAbater,
     },
     coletaPorQuociente: round2(coletaPorQuociente),
+    reducaoQuocienteFamiliar: round2(reducaoQuociente),
+    tetoReducaoQuociente: quociente.tetoReducaoColeta,
     isencaoIrsJovem: round2(isencaoIrsJovem),
     total: importanciaApurada,
   };
@@ -460,8 +483,10 @@ function calcularImportanciaApurada({ rendimentoParaTaxa, quociente, tabela, ise
  * 0,00€ — enquanto o motor, antes desta correção, calculava um valor
  * positivo e indevido de taxa adicional para o mesmo caso.
  */
-function calcularTaxaSolidariedade({ rendimentoParaTaxa, quociente, tabela }) {
-  const divisor = quociente?.total > 0 ? quociente.total : 1;
+function calcularTaxaSolidariedade({ rendimentoParaTaxa, regime, tabela }) {
+  // Art.º 68.º-A: em conjunta aplica-se a metade do coletável e
+  // multiplica-se por dois — nunca o quociente familiar completo.
+  const divisor = regime === "conjunta" ? 2 : 1;
   const baseDividida = rendimentoParaTaxa / divisor;
   let valorPorUnidade = 0;
   const detalhe = [];
@@ -485,7 +510,7 @@ function calcularTaxaSolidariedade({ rendimentoParaTaxa, quociente, tabela }) {
  * Importância apurada + taxa de solidariedade + tributações autónomas
  * (capitais não englobados a taxa fixa, se aplicável) + imposto
  * correspondente a rendimentos de anos anteriores (art.º 74º CIRS — linha
- * 13 da Demonstração de Liquidação real: soma-se diretamente, já calculado
+ * 13 da documento de referência anonimizado: soma-se diretamente, já calculado
  * à parte, à taxa própria de cada ano a que o rendimento se reporta).
  */
 function calcularColetaTotal({ importanciaApurada, taxaSolidariedade, tributacoesAutonomas = 0, tributacaoCapitalAutonoma = 0, impostoAnosAnteriores = 0 }) {
@@ -516,7 +541,7 @@ function calcularColetaTotal({ importanciaApurada, taxaSolidariedade, tributacoe
 // forma do objeto devolvido são EXATAMENTE os mesmos de antes do split
 // (verificado byte a byte contra app/tests/test-engine.mjs).
 //
-// Exportada (22/09/2026, pedido do Dani: "podemos replicar as barras de
+// Exportada (22/09/2026, pedido do utilizador: "podemos replicar as barras de
 // progresso do Portal das Finanças?") para poder ser chamada com um
 // contexto parcial a partir de ui/ventana-deducoes.js — uma pré-visualização
 // em tempo real de "dedução correspondente" por categoria, enquanto o
@@ -534,143 +559,120 @@ function calcularColetaTotal({ importanciaApurada, taxaSolidariedade, tributacoe
 // o ecrã de Deduções mostra esses três com uma nota "confirmado na
 // Simulação" em vez de uma barra.
 export function calcularDeducoesAColeta({
-  deducoesColeta,
+  deducoesColeta = {},
   dependentes = [],
   pessoas = [],
   ascendentes = [],
   tabela,
   regime,
+  monoparental = false,
   anoFiscal,
-  escalaoAplicado,
   rendimentoPorQuociente,
   coletaTotal,
 }) {
   const limites = tabela.limitesDeducoes;
+  const pessoaPropriaId = pessoas[0]?.id;
+  const ctx = { deducoesColeta, limites, regime, pessoaPropriaId };
+  const avisos = [];
 
-  const saudeResult = calcularDeducaoSaude({ deducoesColeta, limites });
-  const saude = saudeResult.valor;
-
-  const educacaoResult = calcularDeducaoEducacao({ deducoesColeta, limites });
-  const educacao = educacaoResult.valor;
-
-  const pprResult = calcularDeducaoPPR({ deducoesColeta, pessoas, limites });
-  const ppr = pprResult.total;
-  const pprDetalhePorPessoa = pprResult.pprDetalhePorPessoa;
-  const pprTeto = pprResult.teto;
-
-  const habitacaoResult = calcularDeducaoHabitacao({ deducoesColeta, limites, escalaoAplicado, tabela });
-  const habitacao = habitacaoResult.valor;
-  const limiteHabitacao = habitacaoResult.teto;
-
-  const exigenciaFaturaResult = calcularExigenciaFatura({ deducoesColeta, limites });
-  const exigenciaFatura = exigenciaFaturaResult.valor;
-
-  const despesasGeraisResult = calcularDespesasGerais({ deducoesColeta, limites, regime });
-  const despesasGerais = despesasGeraisResult.valor;
+  const saudeR = calcularDeducaoSaude(ctx);
+  const educacaoR = calcularDeducaoEducacao(ctx);
+  const habitacaoR = calcularDeducaoHabitacao({ deducoesColeta, limites, tabela, rendimentoPorDivisor: rendimentoPorQuociente, regime });
+  const pensoesR = calcularPensoesAlimentos({ deducoesColeta, limites, regime });
+  if ((deducoesColeta.pensoesAlimentos || 0) > 0) {
+    avisos.push("Pensões de alimentos: só dedutíveis com sentença/acordo homologado e se o beneficiário não integrar o agregado nem gerar outras deduções (art.º 83.º-A CIRS).");
+  }
+  const exigenciaR = calcularExigenciaFatura(ctx);
+  const laresR = calcularDeducaoLares({ pessoas, dependentes, ascendentes, deducoesColeta, limites, regime });
+  if (laresR.baseEncargos > 0) {
+    avisos.push("Lares: confirme o requisito de rendimento do beneficiário (art.º 84.º CIRS); o teto de 403,75 € é por agregado.");
+  }
+  const pprR = calcularDeducaoPPR({ deducoesColeta, pessoas, limites, anoFiscal });
+  avisos.push(...(pprR.avisos ?? []));
+  const donativosR = calcularDonativos({ deducoesColeta, limites, coletaTotal, regime });
+  const trabalhoR = calcularTrabalhoDomestico({ deducoesColeta, limites, regime });
+  const despesasGeraisR = calcularDespesasGerais({ ...ctx, monoparental });
 
   const porDependentes = calcularDeducaoDependentes({ dependentes, anoFiscal, limites }).total;
-
-  // Ascendentes a cargo + deficiência (art.º 78º-A e art.º 87º CIRS) —
-  // NOVO (04/09/2026). Tratados como porDependentes: fora do limite
-  // agregado do art.º 78º n.º 7/8 (dependentes/ascendentes são
-  // expressamente excluídos desse limite; deficiência é um artigo
-  // totalmente à parte, 87º, não uma alínea do 78º).
   const porAscendentes = calcularDeducaoAscendentes({ ascendentes, limites }).total;
   const deficiencia = calcularDeducaoDeficiencia({ pessoas, dependentes, limites }).total;
-
-  // Encargos com lares (art.º 84º CIRS) — NOVO (24/09/2026). Artigo à
-  // parte do 78º, tal como deficiência/ascendentes: fica FORA do limite
-  // agregado. Soma-se o(s) beneficiário(s) já modelados: o(s) próprio(s)
-  // sujeito(s) passivo(s) desta declaração e os ascendentes a cargo.
-  const laresResult = calcularDeducaoLares({ pessoas, ascendentes, limites });
-  const { total: lares, laresSujeitosPassivos, laresAscendentes } = laresResult;
-
   const duplaTributacao = round2(deducoesColeta.duplaTributacao || 0);
 
-  const donativosResult = calcularDonativos({ deducoesColeta, limites, coletaTotal });
-  const donativos = donativosResult.valor;
-  const limiteDonativos = donativosResult.teto;
-
-  // Trabalho doméstico (art.º 78º-H CIRS, alínea m) do n.º 1 do art.º 78º)
-  // — NOVO (04/09/2026). Ao contrário de dependentes/ascendentes, a
-  // alínea m) ESTÁ na lista de alíneas sujeitas ao limite agregado do
-  // art.º 78º n.º 7/8 (ver comentário abaixo) — por isso entra em
-  // subtotalSujeitoALimite, não é somado à parte como porDependentes.
-  const trabalhoDomestico = calcularTrabalhoDomestico({ deducoesColeta, limites }).valor;
-
-  // Limite agregado (art.º 78º, n.º 7/8 CIRS): aplica-se só às deduções
-  // das alíneas c), d), e), f), h), k) e m) do n.º 1 do art.º 78º — saúde,
-  // educação, habitação, PPR, exigência de fatura e trabalho doméstico
-  // (texto oficial confirmado em info.portaldasfinancas.gov.pt/pt/
-  // informacao_fiscal/codigos_tributarios/cirs_rep/Pages/irs78.aspx: "A
-  // soma das deduções à coleta previstas nas alíneas c) a h), k) e m) do
-  // n.º 1 não pode exceder..."). CORRIGIDO 04/09/2026: `despesasGerais`
-  // estava a entrar aqui por engano — as despesas gerais e familiares são
-  // alínea b) do n.º 1 (art.º 78º-B CIRS), FORA do intervalo c)-h)
-  // coberto pelo limite, tal como dependentes/ascendentes (também fora).
-  // Confirmado com uma Demonstração de Liquidação real (04/09/2026, Dani):
-  // "Total das Deduções sujeitas a limite (art 78)" ali reportado é
-  // exatamente saúde+educação+exigência de fatura+PPR, SEM as despesas
-  // gerais familiares — o bug estava a incluir um valor que a AT
-  // explicitamente exclui. Fica também DE FORA: dependentes/ascendentes
-  // (alínea a), expressamente excluída), deficiência (art.º 87º, artigo à
-  // parte do 78º), dupla tributação internacional (regida por tratado,
-  // fora do art.º 78º) e donativos (regime próprio do art.º 63º EBF, já
-  // com o seu teto de 15% da coleta aplicado acima).
-  const subtotalSujeitoALimite = round2(saude + educacao + habitacao + ppr + exigenciaFatura + trabalhoDomestico);
+  // Categorias sujeitas ao limite global (art.º 78.º n.º 7), na ordem
+  // legal de aplicação quando o limite morde — sem prorrateio.
+  const sujeitas = [
+    ["saude", saudeR.valor],
+    ["educacao", educacaoR.valor],
+    ["habitacao", habitacaoR.valor],
+    ["pensoesAlimentos", pensoesR.valor],
+    ["exigenciaFatura", exigenciaR.valor],
+    ["lares", laresR.total],
+    ["ppr", pprR.total],
+    ["donativos", donativosR.valor],
+    ["trabalhoDomestico", trabalhoR.valor],
+  ];
+  const antesLimiteGlobal = Object.fromEntries(sujeitas.map(([k, v]) => [k, round2(v)]));
+  const subtotalSujeitoALimite = round2(sujeitas.reduce((a, [, v]) => a + v, 0));
   const limiteAgregado = calcularLimiteAgregadoDeducoes({
-    rendimentoPorQuociente: rendimentoPorQuociente ?? 0,
+    rendimentoPorQuociente,
     numDependentes: dependentes.length,
     tabela,
+    regime,
   });
-  const limiteAgregadoAplicado = limiteAgregado !== Infinity && subtotalSujeitoALimite > limiteAgregado;
-  const subtotalAposLimite = limiteAgregadoAplicado ? limiteAgregado : subtotalSujeitoALimite;
+  const aplicadas = { ...antesLimiteGlobal };
+  let restante = limiteAgregado === null || limiteAgregado === Infinity ? Infinity : limiteAgregado;
+  for (const [chave] of sujeitas) {
+    const aplicado = Math.min(aplicadas[chave], Math.max(restante, 0));
+    aplicadas[chave] = round2(aplicado);
+    restante = restante === Infinity ? Infinity : round2(restante - aplicado);
+  }
+  const subtotalAposLimite = round2(Object.values(aplicadas).reduce((a, v) => a + v, 0));
+  const limiteAgregadoAplicado = limiteAgregado !== null && limiteAgregado !== Infinity && subtotalSujeitoALimite > limiteAgregado;
+  if (regime === "separada" && limiteAgregadoAplicado) {
+    avisos.push("Limite global em tributação separada: assumida metade do limite do agregado por declaração (pressuposto sem confirmação oficial expressa).");
+  }
 
-  const total = round2(subtotalAposLimite + despesasGerais + porDependentes + porAscendentes + deficiencia + lares + duplaTributacao + donativos);
+  const total = round2(
+    subtotalAposLimite + despesasGeraisR.valor + porDependentes + porAscendentes + deficiencia + duplaTributacao
+  );
 
   return {
     linhaOficial: 8,
-    referenciaLegal: "art.º 78º (n.º 1 a n.º 8) CIRS + art.º 63º EBF (donativos) + art.º 87º CIRS (deficiência) + art.º 84º CIRS (lares)",
-    saude,
-    educacao,
-    ppr,
-    // Dedução de PPR de cada titular (24/09/2026) — { contributo, dedução,
-    // teto } por pessoaId, para ui/ventana-deducoes.js desenhar uma barra
-    // de progresso por titular em vez de uma só barra do agregado (`ppr`/
-    // `limites.ppr` acima continuam a ser o total do agregado, usados na
-    // linha 8 do desglose em ui/ventana-14.js, que mostra o valor oficial
-    // agregado tal como a Demonstração de Liquidação).
-    pprDetalhePorPessoa,
-    habitacao,
-    exigenciaFatura,
-    despesasGerais,
-    trabalhoDomestico,
+    referenciaLegal: "art.º 78.º CIRS + art.º 83.º-A (pensões) + art.º 84.º (lares) + art.º 87.º (deficiência) + EBF (PPR/donativos)",
+    saude: aplicadas.saude,
+    educacao: aplicadas.educacao,
+    habitacao: aplicadas.habitacao,
+    habitacaoComponente: habitacaoR.componente,
+    pensoesAlimentos: aplicadas.pensoesAlimentos,
+    exigenciaFatura: aplicadas.exigenciaFatura,
+    lares: aplicadas.lares,
+    laresSujeitosPassivos: laresR.laresSujeitosPassivos,
+    laresAscendentes: laresR.laresAscendentes,
+    ppr: aplicadas.ppr,
+    pprDetalhePorPessoa: pprR.pprDetalhePorPessoa,
+    donativos: aplicadas.donativos,
+    trabalhoDomestico: aplicadas.trabalhoDomestico,
+    despesasGerais: despesasGeraisR.valor,
     porDependentes: round2(porDependentes),
     porAscendentes,
     deficiencia,
-    lares,
-    laresSujeitosPassivos,
-    laresAscendentes,
     duplaTributacao,
-    donativos,
-    limiteAgregado: limiteAgregado === Infinity ? null : limiteAgregado,
+    antesLimiteGlobal,
+    subtotalSujeitoALimite,
+    limiteAgregado: limiteAgregado === Infinity || limiteAgregado === null ? null : limiteAgregado,
     limiteAgregadoAplicado,
+    avisos,
     total,
-    // Tetos por categoria (22/09/2026) — devolvidos ao lado de cada
-    // dedução já calculada só para quem for construir uma barra de
-    // progresso "dedução correspondente / teto" (ver ui/ventana-deducoes.js
-    // e o desglose da linha 8 em ui/ventana-14.js), sem duplicar aqui a
-    // lógica de qual teto se aplica a cada categoria — vêm exatamente dos
-    // mesmos valores já usados acima em cada submódulo.
     limites: {
-      saude: limites.saude.limite,
-      educacao: limites.educacao.limite,
-      ppr: pprTeto,
-      habitacao: limiteHabitacao,
-      exigenciaFatura: limites.exigenciaFatura.limite,
-      despesasGerais: regime === "conjunta" ? limites.despesasGeraisFamiliares.limiteCasal : limites.despesasGeraisFamiliares.limiteSolteiro,
-      trabalhoDomestico: limites.trabalhoDomestico?.limite ?? null,
-      donativos: limites.donativos ? limiteDonativos : null,
+      saude: saudeR.teto,
+      educacao: educacaoR.teto,
+      ppr: pprR.teto,
+      habitacao: habitacaoR.teto,
+      exigenciaFatura: exigenciaR.teto,
+      despesasGerais: despesasGeraisR.teto,
+      trabalhoDomestico: trabalhoR.teto,
+      donativos: donativosR.teto,
+      lares: laresR.teto,
     },
   };
 }
@@ -679,39 +681,59 @@ export function calcularDeducoesAColeta({
  * 9. Coleta Líquida
  * Coleta Total − Deduções à Coleta − Benefício Municipal.
  */
-// Mínimo de existência (art.º 70º CIRS) — SIMPLIFICAÇÃO, não a fórmula
-// oficial exata. A regra real deduz um valor variável ao rendimento
-// coletável ANTES do cálculo do imposto, através de uma fórmula com vários
-// ramos (por escalão de rendimento, com multiplicadores CONFIRMADOS
-// 2,60× e 1,35× — atualizado 13/10/2026, corrige a suposição anterior de
-// "2,3×/1,4×" — sobre o excesso acima de um limiar L calculado a partir
-// dos limites de despesas gerais e do 1º escalão, mais uma exclusão total
-// do n.º 4 acima de certos limiares de rendimento) — a fórmula exata do
-// limiar L foi localizada numa fonte secundária mas com texto
-// parcialmente ilegível na extração, por isso não conseguimos confirmá-la
-// com precisão suficiente para a implementar sem risco de dar um valor
-// errado (ver comentário completo em data/legislacao-2026.js,
-// `minimoExistencia`). Em vez disso, aplicamos aqui uma aproximação
-// conservadora e claramente documentada: garantir que o rendimento
-// líquido de IRS (rendimento global − coleta) nunca fica abaixo do
-// `minimoExistencia.valorAnual`, reduzindo a coleta até esse ponto (nunca
-// abaixo de 0) quando isso se aplicar — só para sujeitos passivos cujo
-// rendimento seja predominantemente de Categoria A ou B, como exige o
-// art.º 70º. Isto replica o EFEITO final da lei (ninguém com rendimentos
-// baixos de trabalho fica com menos que o mínimo de existência líquido),
-// mas não é o cálculo linha a linha oficial — não usar este valor para
-// preencher uma declaração real sem confirmar contra a fórmula exata do
-// Portal das Finanças.
-function aplicarMinimoExistencia({ coletaAntes, rendimentoGlobal, tabela }) {
-  const minimo = tabela.minimoExistencia;
-  if (!minimo?.valorAnual) return coletaAntes;
-  const total = rendimentoGlobal.total || 0;
-  if (total <= 0) return coletaAntes;
-  const predominanteAouB = (rendimentoGlobal.categoriaA + rendimentoGlobal.categoriaB) / total >= 0.5;
-  if (!predominanteAouB) return coletaAntes;
-  const rendimentoLiquidoAposImposto = total - coletaAntes;
-  if (rendimentoLiquidoAposImposto >= minimo.valorAnual) return coletaAntes;
-  return Math.max(0, round2(total - minimo.valorAnual));
+/**
+ * Mínimo de existência (art.º 70.º CIRS, auditoria P0): abatimento ao
+ * rendimento coletável, por titular, ANTES de escalões e deduções —
+ * substitui o antigo piso final aproximado.
+ * Por titular elegível (rendimento predominantemente de categorias
+ * A/B abrangidas), com bruto RB e deduções específicas elegíveis DE:
+ *   L = V − 250/(taxa1×3,60) + limite1/3,60  (V = valor de referência)
+ *   RB ≤ V:      abatimento = V − (DE + 250/taxa1)
+ *   V < RB ≤ L:  abatimento = [V − 2,60(RB−V)] − (DE + 250/taxa1)
+ *   RB > L:      abatimento = [L − limite1 − 1,35(RB−L)] − DE
+ *   limitado a [0, RB−DE].
+ * Exclusões: bruto total dos titulares > 2,2×14×IAS×n.º titulares, ou
+ * rendimento não englobado a taxas liberatórias > 14×IAS×n.º
+ * titulares (campo `rendimentoLiberatorioNaoEnglobado`).
+ * PRESSUPOSTOS: o bruto por titular é o das rubricas registadas
+ * (categorias A/B/E/G); rendimentos isentos/excluídos não registados
+ * não entram; DE elegível = dedução específica A + dedução B de
+ * coeficientes 0,75/0,35/0,15.
+ */
+function calcularMinimoExistencia({ deducoesEspecificas, tabela, rendimentoLiberatorioNaoEnglobado = 0 }) {
+  const cfg = tabela.minimoExistencia;
+  const detalhe = deducoesEspecificas.detalhePorPessoa ?? [];
+  const nTitulares = Math.max(detalhe.length, 1);
+  const avisos = [];
+  if (!cfg?.valorAnual) return { total: 0, detalhePorPessoa: [], avisos };
+  const brutoTotal = detalhe.reduce((a, d) => a + d.brutoTotal, 0);
+  if (brutoTotal > 2.2 * 14 * cfg.ias * nTitulares) {
+    return { total: 0, detalhePorPessoa: [], avisos, excluido: "bruto_total" };
+  }
+  if ((rendimentoLiberatorioNaoEnglobado || 0) > 14 * cfg.ias * nTitulares) {
+    return { total: 0, detalhePorPessoa: [], avisos, excluido: "liberatorio" };
+  }
+  const V = cfg.valorAnual;
+  const limite1 = tabela.escaloes[0].limite;
+  const taxa1 = tabela.escaloes[0].taxaMarginal;
+  const despGeraisRef = cfg.limiteDespesasGeraisReferencia ?? 250;
+  const L = V - despGeraisRef / (taxa1 * 3.6) + limite1 / 3.6;
+  let total = 0;
+  const detalhePorPessoa = detalhe.map((d) => {
+    const brutoBElegivel = [0.75, 0.35, 0.15].includes(d.coeficienteB) ? d.brutoB : 0;
+    const predominante = d.brutoTotal > 0 && (d.brutoA + brutoBElegivel) / d.brutoTotal > 0.5;
+    if (!predominante) return { abatimento: 0, elegivel: false };
+    const RB = d.brutoTotal;
+    const DE = d.deducaoA + (brutoBElegivel > 0 ? d.deducaoB : 0);
+    let abatimento;
+    if (RB <= V) abatimento = V - (DE + despGeraisRef / taxa1);
+    else if (RB <= L) abatimento = V - 2.6 * (RB - V) - (DE + despGeraisRef / taxa1);
+    else abatimento = L - limite1 - 1.35 * (RB - L) - DE;
+    abatimento = Math.max(0, Math.min(abatimento, RB - DE));
+    total += abatimento;
+    return { abatimento: round2(abatimento), elegivel: true, rendimentoBruto: round2(RB), deducoesElegiveis: round2(DE) };
+  });
+  return { total: round2(total), limiarL: round2(L), detalhePorPessoa, avisos };
 }
 
 // CORRIGIDO (04/09/2026, auditoria com uma Demonstração de Liquidação
@@ -727,17 +749,23 @@ function aplicarMinimoExistencia({ coletaAntes, rendimentoGlobal, tabela }) {
 // (coleta total − deduções à coleta), não sobre a coleta total sozinha —
 // que era a base usada antes desta correção, e que inflacionava o
 // benefício em cerca de 15% neste caso.
-function calcularColetaLiquida({ coletaTotal, deducoesAColeta, tabela, participacaoMunicipal = 0, rendimentoGlobal }) {
-  const baseBeneficioMunicipal = Math.max(coletaTotal.total - deducoesAColeta.total, 0);
-  const beneficioMunicipal = round2(
-    baseBeneficioMunicipal * Math.min(participacaoMunicipal, tabela.beneficioMunicipalMaximo)
-  );
-  const antesDoMinimo = Math.max(coletaTotal.total - deducoesAColeta.total - beneficioMunicipal, 0);
-  const total = aplicarMinimoExistencia({ coletaAntes: antesDoMinimo, rendimentoGlobal, tabela });
+function calcularColetaLiquida({ coletaTotal, deducoesAColeta, tabela, participacaoMunicipal }) {
+  // Benefício municipal = (5% − participação retida pelo município) ×
+  // coleta após deduções do art.º 78.º n.º 1. Sem participação
+  // indicada assume-se 5% (sem benefício) — nunca se inventa desconto.
+  // Só com declaração entregue no prazo; domicílio fiscal do 1.º
+  // titular. As deduções não geram reembolso por si: piso 0.
+  const base = Math.max(coletaTotal.total - deducoesAColeta.total, 0);
+  const participacao = participacaoMunicipal == null
+    ? tabela.beneficioMunicipalMaximo
+    : Math.min(Math.max(participacaoMunicipal, 0), tabela.beneficioMunicipalMaximo);
+  const beneficioMunicipal = round2(base * (tabela.beneficioMunicipalMaximo - participacao));
+  const total = Math.max(base - beneficioMunicipal, 0);
   return {
     linhaOficial: 9,
-    referenciaLegal: "art.º 78º CIRS + Lei das Finanças Locais + art.º 70º CIRS (mínimo de existência, aproximado)",
+    referenciaLegal: "art.º 78.º CIRS + Lei das Finanças Locais (benefício municipal)",
     beneficioMunicipal,
+    participacaoMunicipal: participacao,
     total: round2(total),
   };
 }
@@ -776,13 +804,42 @@ function calcularRetencoesAcumuladas(rubricasPorPessoa) {
  */
 function calcularResultado({ coletaLiquida, retencoesAcumuladas, pagamentosPorConta = 0 }) {
   const diferenca = round2(coletaLiquida.total - pagamentosPorConta - retencoesAcumuladas.total);
+  // Art.º 95.º CIRS: sem cobrança se o valor a pagar for < 25 €; sem
+  // reembolso se o valor a devolver for < 10 €.
+  let tipo;
+  let valor;
+  let explicacao = null;
+  if (diferenca > 0 && diferenca < 25) {
+    tipo = "sem_cobranca_minimo";
+    valor = 0;
+    explicacao = `Valor apurado de ${diferenca.toFixed(2)} € a pagar: sem cobrança por ser inferior a 25 € (art.º 95.º CIRS).`;
+  } else if (diferenca < 0 && Math.abs(diferenca) < 10) {
+    tipo = "sem_reembolso_minimo";
+    valor = 0;
+    explicacao = `Valor apurado de ${Math.abs(diferenca).toFixed(2)} € a devolver: sem reembolso por ser inferior a 10 € (art.º 95.º CIRS).`;
+  } else if (diferenca === 0) {
+    tipo = "sem_valor";
+    valor = 0;
+  } else {
+    tipo = diferenca < 0 ? "a_devolver" : "a_pagar";
+    valor = Math.abs(diferenca);
+  }
   return {
     linhaOficial: 11,
-    referenciaLegal: "Demonstração de Liquidação de IRS, AT (linha 25: 22 - (23 + 24))",
+    referenciaLegal: "art.º 95.º CIRS (mínimos de cobrança/reembolso)",
     pagamentosPorConta: round2(pagamentosPorConta),
-    tipo: diferenca <= 0 ? "a_devolver" : "a_pagar",
-    valor: Math.abs(diferenca),
+    diferencaApurada: diferenca,
+    explicacao,
+    tipo,
+    valor,
   };
+}
+
+// Sinal económico do resultado: + reembolso, − pagamento, 0 mínimos.
+function sinalResultado(r) {
+  if (r.tipo === "a_devolver") return r.valor;
+  if (r.tipo === "a_pagar") return -r.valor;
+  return 0;
 }
 
 /**
@@ -822,7 +879,9 @@ export function calcularDeclaracao(input) {
     ajusteRendimentosAnosAnteriores = 0,
     tributacoesAutonomas = 0,
     pagamentosPorConta = 0,
-    participacaoMunicipal = 0,
+    participacaoMunicipal,
+    situacaoAgregado,
+    monoparental: monoparentalExplicito,
     percentagemMesesReais = 0,
     dataReferencia,
   } = input;
@@ -846,17 +905,47 @@ export function calcularDeclaracao(input) {
     coeficienteB,
     atividadesCategoriaB,
     quotizacoesOrdemProfissional,
+    pessoas,
+  });
+
+  // Elegibilidade (auditoria P0): só dependentes/ascendentes elegíveis
+  // contam para dedução fixa e quociente; dependente com pensão de
+  // alimentos deduzida fica fora de ambos (art.º 83.º-A).
+  const avalDep = avaliarDependentes(dependentes, anoFiscal, tabela);
+  const avalAsc = avaliarAscendentes(ascendentes);
+  const dependentesElegiveis = avalDep.elegiveis.filter((d) => !d.pensaoAlimentosDeduzida);
+  const ascendentesElegiveis = avalAsc.elegiveis;
+  const avisos = [...avalDep.avisos, ...avalAsc.avisos];
+  if (avalDep.elegiveis.some((d) => d.pensaoAlimentosDeduzida)) {
+    avisos.push("Dependente com pensão de alimentos deduzida: excluído da dedução fixa e do quociente familiar.");
+  }
+
+  // Monoparental: titular único (não casado/união de facto em separada
+  // nem conjunta) com pelo menos um dependente elegível.
+  const monoparental =
+    regime !== "conjunta" &&
+    regime !== "separada" &&
+    situacaoAgregado !== "casal" &&
+    dependentesElegiveis.length >= 1 &&
+    (monoparentalExplicito === true || situacaoAgregado === "divorciado_dependentes" || situacaoAgregado === "solteiro" || situacaoAgregado === undefined);
+
+  const minimoExistencia = calcularMinimoExistencia({
+    deducoesEspecificas,
+    tabela,
+    rendimentoLiberatorioNaoEnglobado: deducoesColeta.rendimentoLiberatorioNaoEnglobado || 0,
   });
   const rendimentoColetavelResult = calcularRendimentoColetavel({
     rendimentoGlobal,
     deducoesEspecificas,
     perdasARecuperar,
-    abatimentos,
+    abatimentos: abatimentos + minimoExistencia.total,
   });
+  rendimentoColetavelResult.minimoExistencia = minimoExistencia;
   const ajusteAnosAnteriores = calcularAjusteRendimentosAnosAnteriores(ajusteRendimentosAnosAnteriores);
   const quociente = calcularQuocienteFamiliar({
-    regime: regime === "conjunta" ? "conjunta" : "individual",
-    dependentes,
+    regime,
+    monoparental,
+    numMembros: dependentesElegiveis.length + ascendentesElegiveis.length,
     tabela,
   });
   // Linha 9 da Demonstração real: "TOTAL DO RENDIMENTO PARA DETERMINAÇÃO DA
@@ -875,7 +964,7 @@ export function calcularDeclaracao(input) {
     tabela,
     isencaoIrsJovem: isencaoIrsJovem.total,
   });
-  const taxaSolidariedade = calcularTaxaSolidariedade({ rendimentoParaTaxa, quociente, tabela });
+  const taxaSolidariedade = calcularTaxaSolidariedade({ rendimentoParaTaxa, regime, tabela });
   // Mais-valias e rendimentos de capitais não englobados (art.º 72º/1
   // CIRS) — tributados autonomamente à taxa fixa da tabela (28% em 2026,
   // confirmado por fonte primária, ver legislacao-2026.js), fora do
@@ -891,24 +980,27 @@ export function calcularDeclaracao(input) {
     tributacaoCapitalAutonoma,
     impostoAnosAnteriores: ajusteAnosAnteriores.imposto,
   });
+  // RC* para limite global/habitação: coletável por divisor base
+  // (2 em conjunta, 1 nos restantes), não pelo quociente familiar.
+  const rendimentoPorDivisorBase = rendimentoParaTaxa / (regime === "conjunta" ? 2 : 1);
   const deducoesAColeta = calcularDeducoesAColeta({
     deducoesColeta,
-    dependentes,
+    dependentes: dependentesElegiveis,
     pessoas,
-    ascendentes,
+    ascendentes: ascendentesElegiveis,
     tabela,
     regime,
+    monoparental,
     anoFiscal,
-    escalaoAplicado: importanciaApurada.escalaoAplicado,
-    rendimentoPorQuociente: importanciaApurada.rendimentoPorQuociente,
+    rendimentoPorQuociente: rendimentoPorDivisorBase,
     coletaTotal: coletaTotal.total,
   });
+  avisos.push(...(deducoesAColeta.avisos ?? []));
   const coletaLiquida = calcularColetaLiquida({
     coletaTotal,
     deducoesAColeta,
     tabela,
     participacaoMunicipal,
-    rendimentoGlobal,
   });
   const retencoesAcumuladas = calcularRetencoesAcumuladas(rubricasPorPessoa);
   const resultado = calcularResultado({ coletaLiquida, retencoesAcumuladas, pagamentosPorConta });
@@ -918,6 +1010,8 @@ export function calcularDeclaracao(input) {
     regime,
     tabelaUsada: { anoFiscal: tabela.anoFiscal, vigenciaDesde: tabela.vigenciaDesde, confirmado: tabela.confirmado },
     percentagemMesesReais,
+    monoparental,
+    avisos: [...new Set(avisos)],
     linhas: {
       1: rendimentoGlobal,
       2: deducoesEspecificas,
@@ -937,7 +1031,7 @@ export function calcularDeclaracao(input) {
   };
 }
 
-// CORRIGIDO 21/09/2026 (pergunta do Dani: "Por qué sale mejor hacer las
+// CORRIGIDO 21/09/2026 (pergunta do utilizador: "Por qué sale mejor hacer las
 // declaraciones por separado en vez de juntos?"): `inputBase.deducoesColeta`
 // é um único formulário "household" (saúde, educação, PPR, habitação,
 // exigência de fatura, trabalho doméstico, donativos, dupla tributação) —
@@ -947,7 +1041,7 @@ export function calcularDeclaracao(input) {
 // chamadas (conjunta, separadaA, separadaB) — o que significava que, em
 // modo separada, CADA titular via reconhecida a totalidade das despesas
 // do casal, como se cada um as tivesse pago duas vezes. Confirmado com um
-// caso real: saúde (450,70€), educação (800€) e exigência de fatura
+// caso sintético: saúde, educação e exigência de fatura
 // (250€) apareciam INTEGRALMENTE tanto na declaração A como na B — o
 // dobro do que o casal realmente gastou — e ainda por cima cada metade
 // ficava sujeita ao teto do art.º 78º n.º 7/8 calculado sobre o
@@ -961,8 +1055,8 @@ export function calcularDeclaracao(input) {
 // é a aproximação mais razoável sem sabermos o NIF de cada fatura — dá a
 // cada declaração separada metade do que o casal declarou, em vez do
 // total duplicado.
-// ATUALIZADO (20/10/2026, pedido do Dani: ecrã de Deduções por pessoa —
-// "yo tengo mi e-factura y vera el suyo"): agora que saúde/educação/
+// ATUALIZADO (20/10/2026, pedido do utilizador: ecrã de Deduções por pessoa —
+// "yo tengo mi e-factura y segundo titular el suyo"): agora que saúde/educação/
 // despesas gerais/exigência de fatura sabem de QUEM é cada valor
 // (`*PorPessoa`, ver engine/deducoes/ e engine/numero.js:somaMapa), a
 // declaração separada de cada titular já não precisa de adivinhar por
@@ -975,54 +1069,25 @@ export function calcularDeclaracao(input) {
 // o utilizador abre o novo ecrã de Deduções, migram para os mapas e
 // deixam de passar por aqui.
 function deducoesColetaParaSeparada(deducoesColeta = {}, pessoa, dependentesAtribuidos = []) {
-  const metade = (chave) => (deducoesColeta[chave] ? round2(deducoesColeta[chave] / 2) : deducoesColeta[chave]);
+  // O motor, em regime separada, já aplica metade dos tetos do
+  // agregado e pondera bases (próprias 100%, dependentes 50%, campos
+  // legados do agregado a metade). Aqui só se filtram os mapas por
+  // pessoa para esta declaração e se reparte o que é do agregado sem
+  // dono conhecido (mais-valias não englobadas).
   const idsPermitidos = new Set(
     [pessoa ? `p:${pessoa.id}` : null, ...dependentesAtribuidos.map((d) => `d:${d.id}`)].filter(Boolean)
   );
   const filtrarMapa = (mapa) => Object.fromEntries(Object.entries(mapa || {}).filter(([chave]) => idsPermitidos.has(chave)));
-  return {
-    ...deducoesColeta,
-    // Campos legados (fallback, dados ainda não migrados): mesma
-    // aproximação de sempre — sem saber de quem é cada um, metade para
-    // cada declaração separada dá, no total, o que o casal declarou (em
-    // vez do total duplicado — ver nota histórica original mais abaixo
-    // no changelog do repositório).
-    saude: metade("saude"),
-    saudeDependentes: metade("saudeDependentes"),
-    educacao: metade("educacao"),
-    educacaoDependentes: metade("educacaoDependentes"),
-    habitacao: metade("habitacao"),
-    // ppr (24/09/2026): já NÃO se divide — `pprPorPessoa` (espalhado acima
-    // via ...deducoesColeta) já traz o valor de cada titular à parte, e
-    // calcularDeducoesAColeta lê só a entrada do titular relevante para
-    // cada declaração separada (ver `pessoas` passado em cada chamada
-    // abaixo). O campo antigo `ppr` (metade abaixo) só serve de fallback
-    // para dados legados ainda não migrados para pprPorPessoa.
-    ppr: metade("ppr"),
-    exigenciaFaturaRestauracao: metade("exigenciaFaturaRestauracao"),
-    exigenciaFaturaReparacaoAutomovel: metade("exigenciaFaturaReparacaoAutomovel"),
-    exigenciaFaturaOutras: metade("exigenciaFaturaOutras"),
-    exigenciaFaturaPassesMensais: metade("exigenciaFaturaPassesMensais"),
-    exigenciaFatura: metade("exigenciaFatura"),
-    trabalhoDomestico: metade("trabalhoDomestico"),
-    donativos: metade("donativos"),
-    duplaTributacao: metade("duplaTributacao"),
-    // despesasGerais/despesasGeraisDependentes (legado) ficam intactas de
-    // propósito: o teto já é limiteCasal (2×limiteSolteiro), por isso
-    // metade + metade, cada uma capada a limiteSolteiro, já reproduz o
-    // total correto sem dividir a base.
-    //
-    // Mapas *PorPessoa (já migrados): filtrados pelo titular desta
-    // declaração + os dependentes atribuídos a ele neste cenário — já não
-    // é preciso dividir por dois, sabe-se mesmo de quem é cada valor.
-    saudePorPessoa: filtrarMapa(deducoesColeta.saudePorPessoa),
-    educacaoPorPessoa: filtrarMapa(deducoesColeta.educacaoPorPessoa),
-    despesasGeraisPorPessoa: filtrarMapa(deducoesColeta.despesasGeraisPorPessoa),
-    exigenciaFaturaRestauracaoPorPessoa: filtrarMapa(deducoesColeta.exigenciaFaturaRestauracaoPorPessoa),
-    exigenciaFaturaReparacaoAutomovelPorPessoa: filtrarMapa(deducoesColeta.exigenciaFaturaReparacaoAutomovelPorPessoa),
-    exigenciaFaturaPassesMensaisPorPessoa: filtrarMapa(deducoesColeta.exigenciaFaturaPassesMensaisPorPessoa),
-    exigenciaFaturaOutrasPorPessoa: filtrarMapa(deducoesColeta.exigenciaFaturaOutrasPorPessoa),
-  };
+  const mapas = [
+    "saudePorPessoa", "educacaoPorPessoa", "despesasGeraisPorPessoa",
+    "exigenciaFaturaRestauracaoPorPessoa", "exigenciaFaturaReparacaoAutomovelPorPessoa",
+    "exigenciaFaturaPassesMensaisPorPessoa", "exigenciaFaturaOutrasPorPessoa",
+    "exigenciaFaturaImprensaPorPessoa", "exigenciaFaturaMedicamentosVeterinariosPorPessoa",
+    "exigenciaFaturaDesportoPorPessoa", "exigenciaFaturaCulturaPorPessoa",
+  ];
+  const resultado = { ...deducoesColeta, maisValias: (deducoesColeta.maisValias || 0) / 2 };
+  for (const mapa of mapas) resultado[mapa] = filtrarMapa(deducoesColeta[mapa]);
+  return resultado;
 }
 
 /**
@@ -1054,6 +1119,7 @@ export function compararRegimes(inputBase, pessoaA, pessoaB, todosDependentes, t
 
   const separadaA = calcularDeclaracao({
     ...inputBase,
+    pagamentosPorConta: (inputBase.pagamentosPorConta || 0) / 2,
     deducoesColeta: deducoesColetaParaSeparada(inputBase.deducoesColeta, pessoaA.pessoa, pessoaA.dependentesAtribuidos ?? []),
     regime: "separada",
     rubricasPorPessoa: [pessoaA.rubricas],
@@ -1064,6 +1130,7 @@ export function compararRegimes(inputBase, pessoaA, pessoaB, todosDependentes, t
 
   const separadaB = calcularDeclaracao({
     ...inputBase,
+    pagamentosPorConta: (inputBase.pagamentosPorConta || 0) / 2,
     deducoesColeta: deducoesColetaParaSeparada(inputBase.deducoesColeta, pessoaB.pessoa, pessoaB.dependentesAtribuidos ?? []),
     regime: "separada",
     rubricasPorPessoa: [pessoaB.rubricas],
@@ -1072,9 +1139,8 @@ export function compararRegimes(inputBase, pessoaA, pessoaB, todosDependentes, t
     ascendentes: pessoaB.ascendentesAtribuidos ?? [],
   });
 
-  const sinal = (r) => (r.tipo === "a_devolver" ? r.valor : -r.valor);
-  const totalSeparado = sinal(separadaA.resultado) + sinal(separadaB.resultado);
-  const totalConjunto = sinal(conjunta.resultado);
+  const totalSeparado = sinalResultado(separadaA.resultado) + sinalResultado(separadaB.resultado);
+  const totalConjunto = sinalResultado(conjunta.resultado);
 
   const maisVantajoso = totalConjunto >= totalSeparado ? "conjunta" : "separada";
   const diferenca = Math.abs(round2(totalConjunto - totalSeparado));
@@ -1115,10 +1181,7 @@ export function detectarOportunidadePPR(input, resultadoAtual) {
   const limitesPpr = tabela.limitesDeducoes.ppr;
   if (!limitesPpr) return null;
 
-  // Mesma simplificação v1 já usada em calcularDeducoesAColeta: usa-se o
-  // teto mais alto (menor idade) por não termos ainda a data de nascimento
-  // do(s) sujeito(s) passivo(s) disponível neste ponto.
-  const tetoPorTitular = limitesPpr.limiteAte35Anos;
+  // Teto real por idade do titular (31/12) — auditoria P0.
 
   // CORRIGIDO (24/09/2026, mesma correção de calcularDeducoesAColeta): o
   // teto é por titular, não do agregado — por isso, em vez de um único
@@ -1132,9 +1195,10 @@ export function detectarOportunidadePPR(input, resultadoAtual) {
   const titulares = pessoas.length ? pessoas : [{ id: "household" }];
   const titularComEspaco = titulares.find((titular, indice) => {
     const contributo = usaValorLegadoPpr && indice === 0 ? deducoesColeta.ppr || 0 : pprPorPessoaMapa[titular.id] || 0;
-    return contributo * limitesPpr.percentagem < tetoPorTitular;
+    return contributo * limitesPpr.percentagem < tetoPprPorIdade(titular, anoFiscal, tabela.limitesDeducoes).teto;
   });
   if (!titularComEspaco) return null; // todos os titulares já no seu limite
+  const tetoPorTitular = tetoPprPorIdade(titularComEspaco, anoFiscal, tabela.limitesDeducoes).teto;
 
   const pprAtualTitular =
     usaValorLegadoPpr && titulares[0]?.id === titularComEspaco.id
@@ -1143,21 +1207,29 @@ export function detectarOportunidadePPR(input, resultadoAtual) {
   const entregaNecessaria = round2(tetoPorTitular / limitesPpr.percentagem - pprAtualTitular);
 
   const declaracaoAtual = resultadoAtual ?? calcularDeclaracao(input);
+  // Margem do limite global: não sugerir entrega cuja dedução seria
+  // cortada pelo art.º 78.º n.º 7.
+  const linha8 = declaracaoAtual.linhas?.[8];
+  let entregaSugerida = entregaNecessaria;
+  if (linha8?.limiteAgregado != null) {
+    const margem = Math.max(0, linha8.limiteAgregado - (linha8.subtotalSujeitoALimite ?? 0));
+    entregaSugerida = round2(Math.min(entregaNecessaria, margem / limitesPpr.percentagem));
+    if (entregaSugerida <= 0) return null;
+  }
   const declaracaoComPPR = calcularDeclaracao({
     ...input,
     deducoesColeta: {
       ...deducoesColeta,
-      pprPorPessoa: { ...pprPorPessoaMapa, [titularComEspaco.id]: pprAtualTitular + entregaNecessaria },
+      pprPorPessoa: { ...pprPorPessoaMapa, [titularComEspaco.id]: pprAtualTitular + entregaSugerida },
     },
   });
 
-  const sinal = (r) => (r.tipo === "a_devolver" ? r.valor : -r.valor);
-  const poupancaEstimada = round2(sinal(declaracaoComPPR.resultado) - sinal(declaracaoAtual.resultado));
+  const poupancaEstimada = round2(sinalResultado(declaracaoComPPR.resultado) - sinalResultado(declaracaoAtual.resultado));
   if (poupancaEstimada <= 0) return null; // sem coleta suficiente para beneficiar
 
   return {
     tipo: "ppr",
-    entregaNecessaria,
+    entregaNecessaria: entregaSugerida,
     poupancaEstimada,
     tetoAnual: tetoPorTitular,
     pprAtual: pprAtualTitular,
@@ -1213,8 +1285,7 @@ export function detectarOportunidadeMaisValias(input, resultadoAtual) {
     deducoesColeta: { ...deducoesColeta, maisValias: 0 },
   });
 
-  const sinal = (r) => (r.tipo === "a_devolver" ? r.valor : -r.valor);
-  const poupancaEstimada = round2(sinal(declaracaoEnglobada.resultado) - sinal(declaracaoAtual.resultado));
+  const poupancaEstimada = round2(sinalResultado(declaracaoEnglobada.resultado) - sinalResultado(declaracaoAtual.resultado));
   if (poupancaEstimada <= 0) return null; // taxa autónoma já é a melhor opção
 
   return { tipo: "maisValias", valorMaisValias, poupancaEstimada };
@@ -1243,13 +1314,13 @@ export function detectarOportunidadeMaisValias(input, resultadoAtual) {
  * @param {Object} declaracao - resultado de calcularDeclaracao (só precisa
  *   de .resultado.tipo e .resultado.valor).
  * @param {Object} contexto - { household, deducoesColeta, mesesRestantes }
- *   mesesRestantes (04/09/2026, pedido do Dani ao ver as tabelas oficiais
+ *   mesesRestantes (04/09/2026, pedido do utilizador ao ver as tabelas oficiais
  *   de retenção na fonte — ver conversa): quantos meses do ano fiscal
  *   ainda NÃO têm documento real carregado (ui/ventana-14.js já calcula
  *   isto via percentagemMediaReal, de engine/projecao.js). Não replicamos
  *   as tabelas de retenção oficiais (11 tabelas, dezenas de escalões cada
  *   — risco de transcrição alto para o benefício, decidido em conversa com
- *   o Dani); em vez disso quantificamos a sugestão "pedir retenção
+ *   o utilizador); em vez disso quantificamos a sugestão "pedir retenção
  *   superior" com o motor que já temos verificado: valor a pagar dividido
  *   pelos meses que ainda restam para agir. Se mesesRestantes === 0 (ano
  *   fechado, ex.: simulação retrospetiva de um ano fiscal passado com
