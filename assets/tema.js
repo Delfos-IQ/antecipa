@@ -1,5 +1,5 @@
 // assets/tema.js — botão de alternar entre modo claro/escuro (20/10/2026,
-// pedido do Dani: "un botón para alternar entre el modo oscuro y claro
+// pedido do utilizador: "un botón para alternar entre el modo oscuro y claro
 // en la app... el website tendria y la app tendria que estar en
 // concordancia"). Usado tanto pela landing (index.html) como pela app
 // (app/index.html) — mesma origem, por isso a MESMA chave de

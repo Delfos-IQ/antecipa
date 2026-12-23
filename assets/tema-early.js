@@ -1,5 +1,5 @@
 // assets/tema-early.js — aplica o tema (claro/escuro) ANTES da primeira
-// pintura da página (20/10/2026, pedido do Dani: botão de alternar tema).
+// pintura da página (20/10/2026, pedido do utilizador: botão de alternar tema).
 //
 // Propositadamente um <script> CLÁSSICO (sem type="module", sem defer
 // nem async), carregado no <head> logo a seguir à CSP — scripts
