@@ -3,11 +3,11 @@
 // descontos (IRS/SS/Sindicato/ADSE/Outros), rendimento líquido mês a mês,
 // IRS retido acumulado, e o uso dos tetos de dedução (saúde, educação,
 // exigência de fatura, despesas gerais) face aos valores já preenchidos
-// em Deduções — pedido explícito do utilizador na auditoria de 02/09/2026
 // ("transformar acumulado em dashboard... colocar gráficos de evolução").
 
 import { pt } from "../data/i18n.js";
-import { getTodasRubricas, getDeducoesColeta, getHousehold } from "../storage/db.js";
+import { getTodasRubricas, getDeducoesColeta, getHousehold, getPessoas } from "../storage/db.js";
+import { escapeHtml } from "./utils/validacao.js";
 import { obterTabelaFiscal } from "../data/legislacao-2026.js";
 import { calcularDeducaoSaude } from "../engine/deducoes/saude.js";
 import { calcularDeducaoEducacao } from "../engine/deducoes/educacao.js";
@@ -24,21 +24,19 @@ function formatarMoeda(v) {
 
 // Versão em texto simples (sem o <span class="moeda">) de formatarMoeda,
 // para usar em atributos (data-valor, lido por CSS via content:attr() no
-// tooltip dos gráficos de barras — 13/10/2026, mockups "premium design"
 // aprovados pelo utilizador) onde HTML dentro do valor não é interpretado.
 function formatarMoedaTexto(v) {
   return new Intl.NumberFormat("pt-PT", { style: "currency", currency: "EUR" }).format(v ?? 0);
 }
 
 // Progresso de cada teto de dedução face ao que já foi preenchido em
-// Deduções (ver ui/ventana-deducoes.js). ATUALIZADO (20/10/2026): deixou
 // de duplicar a aritmética de percentagem+teto à mão (ficava sempre um
 // passo atrás de engine/deducoes/ sempre que esses ficheiros mudavam — foi
 // o caso quando saúde/educação/despesas gerais/exigência de fatura
 // passaram a somar também os mapas *PorPessoa) e passa a chamar
 // diretamente os mesmos submódulos que a Simulação usa — a mesma conta,
 // sem duplicação.
-function calcularPlafonds(deducoesColeta, tabela, regime) {
+function calcularTetos(deducoesColeta, tabela, regime) {
   const limites = tabela.limitesDeducoes;
 
   const saude = calcularDeducaoSaude({ deducoesColeta, limites });
@@ -47,15 +45,14 @@ function calcularPlafonds(deducoesColeta, tabela, regime) {
   const despesasGerais = calcularDespesasGerais({ deducoesColeta, limites, regime });
 
   return [
-    { label: pt.ventana13.plafondSaude, usado: saude.valor, teto: saude.teto },
-    { label: pt.ventana13.plafondEducacao, usado: educacao.valor, teto: educacao.teto },
-    { label: pt.ventana13.plafondExigenciaFatura, usado: exigenciaFatura.valor, teto: exigenciaFatura.teto },
-    { label: pt.ventana13.plafondDespesasGerais, usado: despesasGerais.valor, teto: despesasGerais.teto },
+    { label: pt.ventana13.tetoSaude, usado: saude.valor, teto: saude.teto },
+    { label: pt.ventana13.tetoEducacao, usado: educacao.valor, teto: educacao.teto },
+    { label: pt.ventana13.tetoExigenciaFatura, usado: exigenciaFatura.valor, teto: exigenciaFatura.teto },
+    { label: pt.ventana13.tetoDespesasGerais, usado: despesasGerais.valor, teto: despesasGerais.teto },
   ];
 }
 
 // Relógio "vidro" no cabeçalho do Dashboard — pedido explícito do
-// utilizador (02/09/2026): "fecha e hora en grande, arriba a la derecha,
 // como en apple mac... en modo cristal". Formato de 24h e data curta
 // pt-PT; a hora é a informação mais lida à distância por isso tem
 // destaque tipográfico maior do que a data.
@@ -68,7 +65,7 @@ function formatarRelogio(agora) {
 function renderGlassClock() {
   const { hora, data } = formatarRelogio(new Date());
   return `
-    <div class="glass-clock" id="glass-clock" role="status" aria-label="Data e hora atuais">
+    <div class="glass-clock" id="glass-clock" aria-hidden="true">
       <span class="glass-clock__hora" id="glass-clock-hora">${hora}</span>
       <span class="glass-clock__data" id="glass-clock-data">${data}</span>
     </div>`;
@@ -93,39 +90,46 @@ function iniciarRelogioVivo(container) {
   setTimeout(tick, 15000);
 }
 
-function renderPlafonds(plafonds, temAlgumaDeducao) {
+function renderTetos(tetos, temAlgumaDeducao) {
   return `
-    <p class="section-title" style="margin-top:var(--space-6)">${pt.ventana13.plafondsTitulo}</p>
-    <p class="field-hint" style="margin-bottom:var(--space-3)">${pt.ventana13.plafondsCorpo}</p>
+    <h3 class="section-title" style="margin-top:var(--space-6)">${pt.ventana13.tetosTitulo}</h3>
+    <p class="field-hint" style="margin-bottom:var(--space-3)">${pt.ventana13.tetosCorpo}</p>
     ${
       temAlgumaDeducao
         ? `<div class="stack stack--cols">
-      ${plafonds
+      ${tetos
         .map((p) => {
           const percent = p.teto > 0 ? Math.min(100, Math.round((p.usado / p.teto) * 100)) : 0;
           return `
         <div>
           <div class="row-between" style="font-size:0.85rem;margin-bottom:4px">
-            <span>${p.label}</span>
+            <span>${escapeHtml(p.label)}</span>
             <span class="num muted">${formatarMoeda(p.usado)} / ${formatarMoeda(p.teto)}</span>
           </div>
-          <div class="plafond-track"><div class="plafond-fill" data-cheio="${percent >= 100}" style="width:${percent}%"></div></div>
+          <div class="teto-track"><div class="teto-fill" data-cheio="${percent >= 100}" style="width:${percent}%"></div></div>
         </div>`;
         })
         .join("")}
     </div>`
-        : `<p class="empty-state">${pt.ventana13.plafondsVazio}</p>`
+        : `<p class="empty-state">${pt.ventana13.tetosVazio}</p>`
     }
   `;
 }
 
-export async function renderVentana13({ container, anoFiscal }) {
+export async function renderVentana13({ container, anoFiscal, onNavegar = null }) {
   const { documentos, rubricas } = await getTodasRubricas(anoFiscal);
   const household = await getHousehold();
   const deducoesColeta = await getDeducoesColeta(anoFiscal, "household");
+  const pessoas = await getPessoas().catch(() => []);
+  // Rendimento manual anual também conta aqui — antes o Resumo dizia
+  // «sem dados» a quem só usa introdução manual anual.
+  const manualPorPessoa = deducoesColeta.rendimentoManualPorPessoa || {};
+  const manualBruto = Object.values(manualPorPessoa).reduce((a, m) => a + (Number(m?.categoriaA) || 0) + (Number(m?.categoriaB) || 0), 0);
+  const manualRetencoes = Object.values(manualPorPessoa).reduce((a, m) => a + (Number(m?.retencoes) || 0), 0);
+  const temManual = manualBruto > 0 || manualRetencoes > 0;
   const tabela = obterTabelaFiscal(anoFiscal);
-  const plafonds = calcularPlafonds(deducoesColeta, tabela, household?.regimeTributacao === "comparar_ambos" ? "conjunta" : household?.regimeTributacao);
-  const temAlgumaDeducao = plafonds.some((p) => p.usado > 0);
+  const tetos = calcularTetos(deducoesColeta, tabela, household?.regimeTributacao === "comparar_ambos" ? "conjunta" : household?.regimeTributacao);
+  const temAlgumaDeducao = tetos.some((p) => p.usado > 0);
 
   let irsRetido = 0;
   let segurancaSocial = 0;
@@ -147,20 +151,40 @@ export async function renderVentana13({ container, anoFiscal }) {
     }
   }
 
+  if (temManual) { ilíquido += manualBruto; irsRetido += manualRetencoes; }
   const totalDescontos = irsRetido + segurancaSocial + sindicato + adse + outrosDescontos;
   liquidoAcumulado = ilíquido - totalDescontos;
   const taxaEfetiva = ilíquido > 0 ? (irsRetido / ilíquido) * 100 : 0;
   const mesesComDados = new Set(documentos.map((d) => d.mes));
 
-  if (documentos.length === 0) {
+  const mesesEmFalta = 12 - mesesComDados.size;
+  const proximaAcao = documentos.length === 0 && !temManual
+    ? { texto: "Próximo passo: carregue o primeiro documento ou introduza um mês manualmente.", rota: "mensal", label: "Ir para Meses" }
+    : mesesEmFalta > 0
+      ? { texto: `Próximo passo: faltam ${mesesEmFalta} ${mesesEmFalta === 1 ? "mês" : "meses"} com documento real. Quanto mais meses reais, mais apertada fica a estimativa.`, rota: "mensal", label: "Completar meses" }
+      : { texto: "Ano completo com documentos reais. Reveja as deduções e a simulação.", rota: "simulacao", label: "Ver simulação" };
+  const cartaoProximaAcao = `
+    <div class="card proxima-acao">
+      <p class="section-title" style="margin-top:0">Próxima ação · ${escapeHtml(anoFiscal)}</p>
+      <p>${escapeHtml(proximaAcao.texto)}</p>
+      ${temManual ? `<p class="field-hint">Inclui rendimento anual manual de ${formatarMoeda(manualBruto)} (retenções ${formatarMoeda(manualRetencoes)}). Se também carregar documentos dos mesmos rendimentos, apague o manual em Deduções para não duplicar.</p>` : ""}
+      <button type="button" class="btn btn-primary" data-acao-rota="${escapeHtml(proximaAcao.rota)}">${escapeHtml(proximaAcao.label)}</button>
+      <button type="button" class="btn btn-ghost" data-acao-rota="simulacao">Ver simulação ${escapeHtml(anoFiscal)}</button>
+    </div>`;
+  const ligarProximaAcao = () => container.querySelectorAll("[data-acao-rota]").forEach((b) =>
+    b.addEventListener("click", () => onNavegar ? onNavegar(b.dataset.acaoRota) : document.querySelector(`[data-rota="${b.dataset.acaoRota}"]`)?.click()));
+
+  if (documentos.length === 0 && !temManual) {
     container.innerHTML = `
       <div class="ventana13-header">
-        <h2>${pt.ventana13.titulo}</h2>
+        <h2>Resumo · ${escapeHtml(anoFiscal)}</h2>
         ${renderGlassClock()}
       </div>
+      ${cartaoProximaAcao}
       <p class="empty-state">${pt.ventana13.semDados}</p>
-      ${renderPlafonds(plafonds, temAlgumaDeducao)}
+      ${renderTetos(tetos, temAlgumaDeducao)}
     `;
+    ligarProximaAcao();
     iniciarRelogioVivo(container);
     return;
   }
@@ -197,9 +221,10 @@ export async function renderVentana13({ container, anoFiscal }) {
 
   container.innerHTML = `
     <div class="ventana13-header">
-      <h2>${pt.ventana13.titulo}</h2>
+      <h2>Resumo · ${escapeHtml(anoFiscal)}</h2>
       ${renderGlassClock()}
     </div>
+    ${cartaoProximaAcao}
     <div class="metrics-grid">
       <div class="metric-tile" data-cor="devolver">
         <div class="metric-tile__label">${pt.ventana13.liquidoAcumulado}</div>
@@ -215,7 +240,7 @@ export async function renderVentana13({ container, anoFiscal }) {
       </div>
       <div class="metric-tile">
         <div class="metric-tile__label">${pt.ventana13.taxaEfetiva}</div>
-        <div class="metric-tile__valor num">${taxaEfetiva.toFixed(1)}%</div>
+        <div class="metric-tile__valor num">${taxaEfetiva.toLocaleString("pt-PT", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%</div>
       </div>
       <div class="metric-tile">
         <div class="metric-tile__label">${pt.ventana13.rendimentoIliquido}</div>
@@ -238,10 +263,10 @@ export async function renderVentana13({ container, anoFiscal }) {
     ${
       repartição.length
         ? `
-    <p class="section-title" style="margin-top:var(--space-6)">${pt.ventana13.descontosTitulo}</p>
+    <h3 class="section-title" style="margin-top:var(--space-6)">${pt.ventana13.descontosTitulo}</h3>
     <div class="descontos-barra" role="img" aria-label="Repartição dos descontos">
       ${repartição
-        .map((c) => `<span style="flex:${Math.max(c.valor, 0.01)};background:${c.cor}" title="${c.label}: ${c.valor.toFixed(2)}€"></span>`)
+        .map((c) => `<span style="flex:${Math.max(c.valor, 0.01)};background:${c.cor}" title="${escapeHtml(c.label)}: ${escapeHtml(formatarMoedaTexto(c.valor))}"></span>`)
         .join("")}
     </div>
     <div class="descontos-legenda">
@@ -250,7 +275,7 @@ export async function renderVentana13({ container, anoFiscal }) {
           (c) => `
         <div class="descontos-legenda__item">
           <i style="background:${c.cor}"></i>
-          <span>${c.label}</span>
+          <span>${escapeHtml(c.label)}</span>
           <strong class="num">${formatarMoeda(c.valor)}</strong>
         </div>`
         )
@@ -259,16 +284,16 @@ export async function renderVentana13({ container, anoFiscal }) {
         : ""
     }
 
-    <p class="section-title" style="margin-top:var(--space-6)">${pt.ventana13.porMesTitulo}</p>
+    <h3 class="section-title" style="margin-top:var(--space-6)">${pt.ventana13.porMesTitulo}</h3>
     <div class="mes-barras">
       ${pt.meses
         .map((nome, i) => {
           const v = liquidoPorMes[i];
           const alturaPercent = v > 0 ? Math.max(6, Math.round((v / maxMensal) * 100)) : 0;
           return `
-          <div class="mes-barras__col" title="${nome}: ${v.toFixed(2)}€" data-valor="${nome}: ${formatarMoedaTexto(v)}">
+          <div class="mes-barras__col" title="${escapeHtml(nome)}: ${escapeHtml(formatarMoedaTexto(v))}" data-valor="${escapeHtml(nome)}: ${escapeHtml(formatarMoedaTexto(v))}">
             <div class="mes-barras__track"><div class="mes-barras__fill" data-cor="devolver" data-real="${mesesComDados.has(i + 1)}" style="height:${alturaPercent}%"></div></div>
-            <span class="mes-barras__label">${nome.slice(0, 3)}</span>
+            <span class="mes-barras__label">${escapeHtml(nome.slice(0, 3))}</span>
           </div>`;
         })
         .join("")}
@@ -276,26 +301,32 @@ export async function renderVentana13({ container, anoFiscal }) {
 
     <div class="timeline" role="img" aria-label="Progresso de meses com dados reais">
       ${pt.meses
-        .map((nome, i) => `<i data-real="${mesesComDados.has(i + 1)}" title="${nome}">${nome.slice(0, 3)}</i>`)
+        .map((nome, i) => `<i data-real="${mesesComDados.has(i + 1)}" title="${escapeHtml(nome)}">${escapeHtml(nome.slice(0, 3))}</i>`)
         .join("")}
     </div>
 
-    <p class="section-title" style="margin-top:var(--space-6)">${pt.ventana13.evolucaoIrsTitulo}</p>
+    <h3 class="section-title" style="margin-top:var(--space-6)">${pt.ventana13.evolucaoIrsTitulo}</h3>
     <div class="mes-barras">
       ${pt.meses
         .map((nome, i) => {
           const v = irsAcumuladoPorMes[i];
           const alturaPercent = v > 0 ? Math.max(6, Math.round((v / maxIrsAcumulado) * 100)) : 0;
           return `
-          <div class="mes-barras__col" title="${nome}: ${v.toFixed(2)}€ acumulado" data-valor="${nome}: ${formatarMoedaTexto(v)} acumulado">
+          <div class="mes-barras__col" title="${escapeHtml(nome)}: ${escapeHtml(formatarMoedaTexto(v))} acumulado" data-valor="${escapeHtml(nome)}: ${escapeHtml(formatarMoedaTexto(v))} acumulado">
             <div class="mes-barras__track"><div class="mes-barras__fill" data-cor="pagar" data-real="${mesesComDados.has(i + 1)}" style="height:${alturaPercent}%"></div></div>
-            <span class="mes-barras__label">${nome.slice(0, 3)}</span>
+            <span class="mes-barras__label">${escapeHtml(nome.slice(0, 3))}</span>
           </div>`;
         })
         .join("")}
     </div>
 
-    ${renderPlafonds(plafonds, temAlgumaDeducao)}
+    <table class="sr-only">
+      <caption>Rendimento líquido e IRS retido acumulado por mês em ${escapeHtml(anoFiscal)}</caption>
+      <thead><tr><th>Mês</th><th>Líquido</th><th>IRS acumulado</th></tr></thead>
+      <tbody>${pt.meses.map((nome, i) => `<tr><th>${escapeHtml(nome)}</th><td>${escapeHtml(formatarMoedaTexto(liquidoPorMes[i]))}</td><td>${escapeHtml(formatarMoedaTexto(irsAcumuladoPorMes[i]))}</td></tr>`).join("")}</tbody>
+    </table>
+    ${renderTetos(tetos, temAlgumaDeducao)}
   `;
+  ligarProximaAcao();
   iniciarRelogioVivo(container);
 }

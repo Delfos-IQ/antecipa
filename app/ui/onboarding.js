@@ -5,7 +5,16 @@ import { pt } from "../data/i18n.js";
 import { simboloSVG } from "./components/symbol.js";
 import { saveHousehold, savePessoa, saveDependente, getHousehold } from "../storage/db.js";
 import { quocienteEstimado } from "../engine/quociente.js";
-import { escapeHtml } from "./utils/escape-html.js";
+import { escapeHtml, validarDataNascimento, mostrarErroCampo, limparErroCampo, dialogoAviso } from "./utils/validacao.js";
+import { legislacaoFiscal } from "../data/legislacao-2026.js";
+
+const ANOS_SUPORTADOS = [...new Set(legislacaoFiscal.map((t) => t.anoFiscal))].sort((a, b) => a - b);
+// Ano de arranque: o corrente se já tiver tabela; senão o mais recente com
+// tabela (nunca gravar um ano que depois bloqueia todos os ecrãs).
+function anoArranque() {
+  const atual = new Date().getFullYear();
+  return ANOS_SUPORTADOS.includes(atual) ? atual : ANOS_SUPORTADOS[ANOS_SUPORTADOS.length - 1];
+}
 
 const TOTAL_PASSOS = 5; // 1..5, passo 0 é boas-vindas sem barra
 
@@ -16,13 +25,12 @@ export function criarOnboarding({ container, onConcluido }) {
     regimeTributacao: "comparar_ambos",
     numDependentesEstimado: 0,
     // Um item por dependente estimado — preenchidos aqui mesmo no
-    // onboarding (bug reportado: escolher "tenho filhos" não pedia para os
     // definir, obrigando a ir ao Perfil depois). dia/mes/ano em vez de
     // <input type="date"> pelo mesmo motivo do Perfil (ver ventana-perfil.js):
     // o date picker nativo não deixa escrever o ano pelo teclado em vários
     // browsers/telemóveis.
     dependentesInfo: [],
-    pessoas: [{ id: "A", nome: "", nif: "" }],
+    pessoas: [{ id: "A", nome: "" }],
     fontes: new Set(),
     // Confirmação obrigatória do aviso legal (passo 1) — só avança depois
     // de marcada. Ver comentário em data/i18n.js, onboarding.privacidade.
@@ -35,8 +43,17 @@ export function criarOnboarding({ container, onConcluido }) {
     wrap.className = "onboarding";
 
     if (estado.passo > 0) {
+      const progresso = document.createElement("p");
+      progresso.className = "onboarding__progresso-texto";
+      progresso.textContent = `Passo ${estado.passo} de ${TOTAL_PASSOS}`;
+      wrap.appendChild(progresso);
       const barra = document.createElement("div");
       barra.className = "onboarding__progress";
+      barra.setAttribute("role", "progressbar");
+      barra.setAttribute("aria-label", `Progresso da configuração: passo ${estado.passo} de ${TOTAL_PASSOS}`);
+      barra.setAttribute("aria-valuemin", "1");
+      barra.setAttribute("aria-valuemax", String(TOTAL_PASSOS));
+      barra.setAttribute("aria-valuenow", String(estado.passo));
       for (let i = 1; i <= TOTAL_PASSOS; i++) {
         const seg = document.createElement("i");
         seg.dataset.done = String(i <= estado.passo);
@@ -52,13 +69,16 @@ export function criarOnboarding({ container, onConcluido }) {
 
     container.appendChild(wrap);
     ligarEventos(wrap);
+    // Foco no título de cada passo (sem roubar o foco a quem está a escrever:
+    // render() só corre em mudança de passo ou de estrutura).
+    const titulo = wrap.querySelector("h1, h2");
+    if (titulo) { titulo.setAttribute("tabindex", "-1"); titulo.focus({ preventScroll: true }); }
   }
 
   function renderPasso() {
     switch (estado.passo) {
       case 0:
         // Marca maior que em qualquer outro ecrã (150px) — este é o único
-        // sítio onde ela é mesmo protagonista, a pedido do utilizador.
         return `
           <div class="onboarding__welcome">
             ${simboloSVG({ size: 150 })}
@@ -67,11 +87,15 @@ export function criarOnboarding({ container, onConcluido }) {
             <p class="onboarding__promessa">${pt.onboarding.boasVindas.promessa}</p>
             <p class="field-hint">${pt.ventana14.ambitoCorpo}</p>
             <button class="btn btn-primary" data-action="seguinte">${pt.onboarding.boasVindas.cta}</button>
+            <p class="field-hint">Grátis, sem conta. Portugal continental, residentes, Categoria A/B e capitais/mais-valias manuais. Não cobre Madeira/Açores, pensões, rendimentos prediais ou do estrangeiro, regimes especiais nem contabilidade organizada.</p>
+            <div class="stack">
+              <button class="btn btn-secondary" data-action="exemplo">Ver um exemplo com dados fictícios</button>
+              <button class="btn btn-ghost" data-action="saltar">Saltar a configuração por agora</button>
+            </div>
           </div>`;
 
       case 1:
         // O aviso legal vem primeiro, com o mesmo destaque visual (mesma
-        // caixa escura) do aviso de privacidade — pedido do utilizador para não
         // ficar como um texto secundário. O banner amarelo global
         // (legal-banner, sempre visível no resto da app) é escondido só
         // durante o onboarding para não duplicar esta mensagem — ver
@@ -118,7 +142,7 @@ export function criarOnboarding({ container, onConcluido }) {
             ${estado.pessoas.map((p, i) => renderCampoPessoa(p, i)).join("")}
             ${estado.situacao === "casal" && estado.pessoas.length === 1 ? `<button class="btn btn-secondary" data-action="adicionar-pessoa">+ Adicionar segunda pessoa</button>` : ""}
           </div>
-          ${navegacao(!!estado.pessoas[0].nome)}`;
+          ${navegacao(!!estado.pessoas[0].nome.trim())}`;
 
       case 4:
         return `
@@ -130,23 +154,27 @@ export function criarOnboarding({ container, onConcluido }) {
                 ([valor, label]) => `
               <label class="choice-card" data-selected="${estado.fontes.has(valor)}">
                 <input type="checkbox" name="fonte" value="${valor}" ${estado.fontes.has(valor) ? "checked" : ""} />
-                <span class="choice-card__title">${label}</span>
+                <span class="choice-card__title">${escapeHtml(label)}</span>
               </label>`
               )
               .join("")}
           </div>
           ${navegacao(estado.fontes.size > 0)}`;
 
-      case 5:
+      case 5: {
+        const soCapitais = estado.fontes.size === 1 && estado.fontes.has("capitaisMaisValias");
         return `
           <h2>${pt.onboarding.primeiroDocumento.titulo}</h2>
-          <p>${pt.onboarding.primeiroDocumento.corpo}</p>
+          <p>${soCapitais ? "Para capitais e mais-valias, indique os valores anuais em Deduções — não precisa de documentos mensais." : pt.onboarding.primeiroDocumento.corpo}</p>
           <div class="stack">
-            <button class="btn btn-primary btn-block" data-action="carregar-primeiro">${pt.onboarding.primeiroDocumento.ctaCarregar}</button>
-            <button class="btn btn-secondary btn-block" data-action="explorar">${pt.onboarding.primeiroDocumento.ctaExplorar}</button>
+            ${soCapitais
+              ? `<button class="btn btn-primary btn-block" data-action="ir-deducoes">Indicar valores em Deduções</button>`
+              : `<button class="btn btn-primary btn-block" data-action="carregar-primeiro">${pt.onboarding.primeiroDocumento.ctaCarregar} (PDF)</button>
+                 <button class="btn btn-secondary btn-block" data-action="manual-primeiro">Introduzir o mês manualmente (sem PDF)</button>`}
+            <button class="btn btn-ghost btn-block" data-action="explorar">${pt.onboarding.primeiroDocumento.ctaExplorar}</button>
           </div>
           <div class="onboarding__nav"><button class="btn btn-ghost" data-action="voltar">${pt.onboarding.voltar}</button><span></span></div>`;
-
+      }
       default:
         return "";
     }
@@ -177,8 +205,9 @@ export function criarOnboarding({ container, onConcluido }) {
     return `
       <div class="field" style="margin-top:var(--space-4)">
         <label for="num-dependentes">Número de dependentes (estimativa)</label>
-        <input type="number" id="num-dependentes" min="0" max="10" inputmode="numeric" value="${estado.numDependentesEstimado}" />
-        <p class="field-hint">${pt.onboarding.agregado.quocienteLabel}: <strong class="num">${q.toFixed(2)}</strong></p>
+        <input type="number" id="num-dependentes" min="0" max="10" step="1" inputmode="numeric" value="${estado.numDependentesEstimado}" aria-describedby="num-dependentes-ajuda" />
+        <p class="field-hint" id="num-dependentes-ajuda">Entre 0 e 10. Pode completar os dados depois, em Perfil.</p>
+        <p class="field-hint">${pt.onboarding.agregado.quocienteLabel}: <strong class="num">${q.toLocaleString("pt-PT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong></p>
       </div>
       ${estado.numDependentesEstimado > 0 ? renderDependentesInfo() : ""}`;
   }
@@ -198,12 +227,16 @@ export function criarOnboarding({ container, onConcluido }) {
               <input type="text" id="dep-nome-${i}" data-dep-onb-campo="nome" data-dep-onb-i="${i}" value="${escapeHtml(d.nome ?? "")}" placeholder="${pt.perfil.dependenteNomePlaceholder}" />
             </div>
             <div class="field">
-              <label>Data de nascimento</label>
+              <span class="field-label">Data de nascimento</span>
               <div class="campo-data__linha">
-                <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" placeholder="DD" class="campo-data__dia" data-dep-onb-campo="dia" data-dep-onb-i="${i}" value="${dia}" />
-                <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" placeholder="MM" class="campo-data__mes" data-dep-onb-campo="mes" data-dep-onb-i="${i}" value="${mes}" />
-                <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="AAAA" class="campo-data__ano" data-dep-onb-campo="ano" data-dep-onb-i="${i}" value="${ano}" />
+                <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" placeholder="DD" aria-label="Dia de nascimento do dependente ${i + 1}" class="campo-data__dia" data-dep-onb-campo="dia" data-dep-onb-i="${i}" value="${escapeHtml(dia)}" />
+                <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" placeholder="MM" aria-label="Mês de nascimento do dependente ${i + 1}" class="campo-data__mes" data-dep-onb-campo="mes" data-dep-onb-i="${i}" value="${escapeHtml(mes)}" />
+                <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="AAAA" aria-label="Ano de nascimento do dependente ${i + 1}" class="campo-data__ano" data-dep-onb-campo="ano" data-dep-onb-i="${i}" value="${escapeHtml(ano)}" />
               </div>
+              <label class="row" style="gap:var(--space-2);align-items:center;margin-top:var(--space-2)">
+                <input type="checkbox" data-dep-onb-guarda="${i}" ${d.guarda === "partilhada" ? "checked" : ""} />
+                <span>Guarda partilhada / residência alternada</span>
+              </label>
             </div>
           </div>`;
           })
@@ -212,16 +245,15 @@ export function criarOnboarding({ container, onConcluido }) {
   }
 
   function renderCampoPessoa(p, i) {
+    // Não pedimos o NIF pessoal: não é necessário para simular e só
+    // aumentaria o risco se o dispositivo/backup fosse partilhado.
     return `
       <div class="card">
-        <p class="row-between"><strong>Pessoa ${p.id}</strong>${i === 1 ? `<button class="btn btn-ghost" data-action="remover-pessoa" data-id="${p.id}">Remover</button>` : ""}</p>
+        <p class="row-between"><strong>${i === 0 ? "1.º titular" : "2.º titular"}</strong>${i === 1 ? `<button class="btn btn-ghost" data-action="remover-pessoa" data-id="${escapeHtml(p.id)}">Remover</button>` : ""}</p>
         <div class="field">
-          <label for="nome-${p.id}">${pt.onboarding.sujeitosPassivos.nome}</label>
-          <input type="text" id="nome-${p.id}" data-campo="nome" data-id="${p.id}" value="${escapeHtml(p.nome)}" />
-        </div>
-        <div class="field">
-          <label for="nif-${p.id}">${pt.onboarding.sujeitosPassivos.nif}</label>
-          <input type="text" id="nif-${p.id}" data-campo="nif" data-id="${p.id}" value="${p.nif}" inputmode="numeric" maxlength="9" />
+          <label for="nome-${escapeHtml(p.id)}">${pt.onboarding.sujeitosPassivos.nome}</label>
+          <input type="text" id="nome-${escapeHtml(p.id)}" data-campo="nome" data-id="${escapeHtml(p.id)}" value="${escapeHtml(p.nome)}" autocomplete="name" />
+          <p class="field-hint">Só para identificar os documentos de cada titular neste dispositivo.</p>
         </div>
       </div>`;
   }
@@ -241,7 +273,6 @@ export function criarOnboarding({ container, onConcluido }) {
   // Mesmo ícone do banner legal global (index.html) — para o aviso ficar
   // reconhecível como "a mesma mensagem", só que aqui dentro da caixa
   // escura em vez do banner. Círculo-de-informação, não triângulo de
-  // aviso (13/10/2026, auditoria de design — ver mesma nota em
   // style.css/.legal-banner: é um disclaimer de rotina, não um alarme).
   function iconeAviso() {
     return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M12 10.5v6M12 7.5h.01"/></svg>`;
@@ -253,13 +284,15 @@ export function criarOnboarding({ container, onConcluido }) {
     const chkAviso = wrap.querySelector("#confirmar-aviso");
     if (chkAviso) chkAviso.addEventListener("change", (e) => {
       estado.confirmouAviso = e.target.checked;
-      render();
+      e.target.closest(".choice-card").dataset.selected = String(estado.confirmouAviso);
+      const btn = wrap.querySelector('[data-action="seguinte"]');
+      if (btn) btn.disabled = !estado.confirmouAviso;
     });
     wrap.querySelectorAll('input[name="situacao"]').forEach((el) =>
       el.addEventListener("change", (e) => {
         estado.situacao = e.target.value;
         if (estado.situacao === "casal" && estado.pessoas.length === 1) {
-          estado.pessoas.push({ id: "B", nome: "", nif: "" });
+          estado.pessoas.push({ id: "B", nome: "" });
         } else if (estado.situacao !== "casal" && estado.pessoas.length > 1) {
           // Só "casal/união de facto" tem dois sujeitos passivos — ao voltar
           // para uma situação de um só sujeito passivo, a 2ª pessoa
@@ -283,12 +316,21 @@ export function criarOnboarding({ container, onConcluido }) {
       el.addEventListener("change", (e) => {
         if (e.target.checked) estado.fontes.add(e.target.value);
         else estado.fontes.delete(e.target.value);
-        render();
+        e.target.closest(".choice-card").dataset.selected = String(e.target.checked);
+        const btn = wrap.querySelector('[data-action="seguinte"]');
+        if (btn) btn.disabled = estado.fontes.size === 0;
       })
     );
     const numDep = wrap.querySelector("#num-dependentes");
-    if (numDep) numDep.addEventListener("input", (e) => {
-      estado.numDependentesEstimado = Number(e.target.value) || 0;
+    if (numDep) numDep.addEventListener("change", (e) => {
+      const bruto = Number(e.target.value);
+      if (!Number.isInteger(bruto) || bruto < 0 || bruto > 10) {
+        mostrarErroCampo(e.target, "Indique um número inteiro entre 0 e 10.");
+        e.target.value = String(estado.numDependentesEstimado);
+        return;
+      }
+      limparErroCampo(e.target);
+      estado.numDependentesEstimado = bruto;
       // Mantém dependentesInfo com o mesmo tamanho da estimativa — cresce
       // com entradas em branco, encolhe a partir do fim (nunca perde os
       // primeiros já preenchidos ao reduzir o número por engano).
@@ -320,10 +362,23 @@ export function criarOnboarding({ container, onConcluido }) {
         // (bug apanhado no teste automático: preencher dia→mês→ano
         // gravava só o ano). Os campos _dia/_mes/_ano nunca são gravados
         // na BD — só dataNascimento, já composta, entra em saveDependente.
-        if (campo === "dia") dep._dia = e.target.value.padStart(2, "0");
-        if (campo === "mes") dep._mes = e.target.value.padStart(2, "0");
+        if (campo === "dia") dep._dia = e.target.value;
+        if (campo === "mes") dep._mes = e.target.value;
         if (campo === "ano") dep._ano = e.target.value;
-        dep.dataNascimento = dep._ano && dep._mes && dep._dia ? `${dep._ano}-${dep._mes}-${dep._dia}` : "";
+        if (dep._dia && dep._mes && dep._ano) {
+          const v = validarDataNascimento(dep._dia, dep._mes, dep._ano, { tipo: "dependente" });
+          if (!v.ok) { mostrarErroCampo(e.target, v.erro); dep.dataNascimento = ""; return; }
+          limparErroCampo(e.target);
+          dep.dataNascimento = v.iso;
+        } else {
+          dep.dataNascimento = "";
+        }
+      })
+    );
+    wrap.querySelectorAll("[data-dep-onb-guarda]").forEach((el) =>
+      el.addEventListener("change", (e) => {
+        const dep = estado.dependentesInfo[Number(e.target.dataset.depOnbGuarda)];
+        if (dep) dep.guarda = e.target.checked ? "partilhada" : "exclusiva";
       })
     );
     wrap.querySelectorAll("[data-campo]").forEach((el) =>
@@ -331,18 +386,24 @@ export function criarOnboarding({ container, onConcluido }) {
         const pessoa = estado.pessoas.find((p) => p.id === e.target.dataset.id);
         if (pessoa) pessoa[e.target.dataset.campo] = e.target.value;
         const btnSeguinte = wrap.querySelector('[data-action="seguinte"]');
-        if (btnSeguinte) btnSeguinte.disabled = !estado.pessoas[0].nome;
+        if (btnSeguinte) btnSeguinte.disabled = !estado.pessoas[0].nome.trim();
       })
     );
     const btnAdd = wrap.querySelector('[data-action="adicionar-pessoa"]');
     if (btnAdd) btnAdd.addEventListener("click", () => {
-      estado.pessoas.push({ id: "B", nome: "", nif: "" });
+      estado.pessoas.push({ id: "B", nome: "" });
       render();
     });
-    const btnCarregar = wrap.querySelector('[data-action="carregar-primeiro"]');
-    if (btnCarregar) btnCarregar.addEventListener("click", () => concluir({ abrirUpload: true }));
-    const btnExplorar = wrap.querySelector('[data-action="explorar"]');
-    if (btnExplorar) btnExplorar.addEventListener("click", () => concluir({ abrirUpload: false }));
+    wrap.querySelector('[data-action="remover-pessoa"]')?.addEventListener("click", () => {
+      estado.pessoas = [estado.pessoas[0]];
+      render();
+    });
+    wrap.querySelector('[data-action="carregar-primeiro"]')?.addEventListener("click", () => concluir({ abrirUpload: true }));
+    wrap.querySelector('[data-action="manual-primeiro"]')?.addEventListener("click", () => concluir({ abrirManual: true }));
+    wrap.querySelector('[data-action="ir-deducoes"]')?.addEventListener("click", () => concluir({ rotaDestino: "deducoes" }));
+    wrap.querySelector('[data-action="explorar"]')?.addEventListener("click", () => concluir({}));
+    wrap.querySelector('[data-action="saltar"]')?.addEventListener("click", () => saltar());
+    wrap.querySelector('[data-action="exemplo"]')?.addEventListener("click", () => verExemplo());
   }
 
   function avancar() {
@@ -356,24 +417,47 @@ export function criarOnboarding({ container, onConcluido }) {
     render();
   }
 
-  async function concluir({ abrirUpload }) {
-    await saveHousehold({
-      situacao: estado.situacao,
-      regimeTributacao: estado.situacao === "casal" ? estado.regimeTributacao : "individual",
-      anoFiscalAtivo: new Date().getFullYear(),
-      fontesRendimento: [...estado.fontes],
-      onboardingConcluido: true,
+  async function concluir(opcoes = {}) {
+    try {
+      await saveHousehold({
+        situacao: estado.situacao ?? "solteiro",
+        regimeTributacao: estado.situacao === "casal" ? estado.regimeTributacao : "individual",
+        anoFiscalAtivo: anoArranque(),
+        fontesRendimento: [...estado.fontes],
+        onboardingConcluido: true,
+      });
+      for (const p of estado.pessoas) {
+        if (p.nome.trim()) await savePessoa({ id: p.id, nome: p.nome.trim() });
+      }
+      for (const d of estado.dependentesInfo) {
+        await saveDependente({ nome: (d.nome ?? "").trim(), dataNascimento: d.dataNascimento ?? "", guarda: d.guarda ?? "exclusiva" });
+      }
+      onConcluido(opcoes);
+    } catch (err) {
+      console.error("[Antecipa] Erro ao concluir a configuração:", err);
+      await dialogoAviso({ titulo: "Não foi possível guardar a configuração", corpo: "<p>Tente outra vez. Se estiver em modo privado, abra o Antecipa numa janela normal do browser.</p>" });
+    }
+  }
+
+  // Saltar: cria o mínimo para explorar (um titular genérico editável em
+  // Perfil) sem inventar rendimentos.
+  async function saltar() {
+    estado.situacao = estado.situacao ?? "solteiro";
+    if (!estado.pessoas[0].nome.trim()) estado.pessoas[0].nome = "Titular";
+    await concluir({});
+  }
+
+  // Exemplo fictício claramente marcado — valores inventados só para ver
+  // como a simulação se apresenta; podem ser apagados em Perfil/Meses.
+  async function verExemplo() {
+    estado.situacao = "solteiro";
+    estado.pessoas = [{ id: "A", nome: "Exemplo fictício" }];
+    estado.fontes = new Set(["trabalhoDependente"]);
+    await concluir({ exemplo: true, abrirManual: true });
+    await dialogoAviso({
+      titulo: "Isto é um exemplo",
+      corpo: "<p>«Exemplo fictício» é só um nome de demonstração, sem rendimentos reais. Introduza um mês manual ou carregue um documento para ver a simulação a mexer; apague ou edite tudo em Perfil e Meses quando quiser começar a sério.</p>",
     });
-    for (const p of estado.pessoas) {
-      if (p.nome) await savePessoa(p);
-    }
-    for (const d of estado.dependentesInfo) {
-      // Grava mesmo em branco (nome vazio) para o número de dependentes
-      // ficar já correto em Perfil — o utilizador só precisa de completar
-      // nome/data em falta, nunca de voltar a criar as linhas do zero.
-      await saveDependente({ nome: d.nome ?? "", dataNascimento: d.dataNascimento ?? "", guarda: "exclusiva" });
-    }
-    onConcluido({ abrirUpload });
   }
 
   render();

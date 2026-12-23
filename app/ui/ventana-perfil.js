@@ -2,9 +2,7 @@
 // Ventana "Perfil" — identidade do agregado, gestão multi-ano fiscal
 // (trocar de exercício, exportar backup, limpar dados) e regresso ao
 // ecrã de boas-vindas. Não fazia parte do desenho original (secção 8);
-// adicionada na auditoria autónoma de set/2026 a pedido do utilizador.
 //
-// Nota (02/09/2026): o cartão "Deduções e outros rendimentos" que vivia
 // aqui foi promovido a tab própria — ver ui/ventana-deducoes.js — por ser
 // um input fiscal que alimenta diretamente a Simulação, não uma
 // definição de conta como o resto desta ventana.
@@ -15,6 +13,13 @@ import { VERSAO_ATUAL, HISTORICO_VERSOES } from "../data/versao.js";
 import { valorDeducaoAscendente, valorDeducaoLares } from "../engine/calculo-irs.js";
 import { valoresDeducaoDependentes } from "../engine/deducoes/dependentes.js";
 import { escapeHtml } from "./utils/escape-html.js";
+import * as armazenamento from "../storage/db.js";
+import {
+  parseValorPt, formatarValorInput, validarDataNascimento, mostrarErroCampo,
+  limparErroCampo, criarIndicadorGuardado, gravarComIndicador, mostrarToast,
+  dialogoConfirmacao, dialogoAviso, cssEscape,
+} from "./utils/validacao.js";
+import { legislacaoFiscal } from "../data/legislacao-2026.js";
 import {
   getHousehold,
   getPessoas,
@@ -35,7 +40,8 @@ import {
   definirAnoFiscalAtivo,
 } from "../storage/db.js";
 
-// Ícones dos cabeçalhos de cartão de Perfil (20/10/2026, redesenho
+const ANOS_SUPORTADOS = [...new Set(legislacaoFiscal.map((t) => t.anoFiscal))].sort((a, b) => a - b);
+
 // "premium" pedido pelo utilizador: "agrupar por tarjetas, darle un aspecto
 // premium") — mesmo estilo (viewBox 24x24, stroke="currentColor",
 // stroke-width="1.8", sem fill) já usado nos ícones da navegação
@@ -56,7 +62,7 @@ function cabecalhoCartao(chaveIcone, titulo) {
       <span class="card-header-icone__chip">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONES_PERFIL[chaveIcone]}</svg>
       </span>
-      <p class="section-title">${titulo}</p>
+      <h3 class="section-title">${escapeHtml(titulo)}</h3>
     </div>`;
 }
 
@@ -103,16 +109,33 @@ function descarregarJSON(objeto, nomeFicheiro) {
   URL.revokeObjectURL(url);
 }
 
+// Modelos aprendidos: usa a API de storage quando existir; sem API,
+// devolve null e o cartão não aparece (nunca inventa uma lista).
+async function listarModelosAprendidos() {
+  const listar = armazenamento.listarModelosEntidade ?? armazenamento.getModelosEntidade ??
+    armazenamento.getTodosModelosEntidade ?? armazenamento.listarModelosAprendidos ?? null;
+  if (typeof listar !== "function") return null;
+  try {
+    const lista = await listar();
+    return Array.isArray(lista) ? lista : Object.entries(lista ?? {}).map(([nif, m]) => ({ nif, ...(m ?? {}) }));
+  } catch { return null; }
+}
+async function apagarModeloAprendido(id) {
+  const apagar = armazenamento.removerModeloEntidade ?? armazenamento.apagarModeloEntidade ??
+    armazenamento.removerModeloAprendido ?? armazenamento.apagarModeloAprendido ?? null;
+  if (typeof apagar !== "function") return false;
+  await apagar(id);
+  return true;
+}
+
 export async function renderVentanaPerfil({ container, anoFiscal, onAnoFiscalMudou }) {
   // Estado transitório dia/mês/ano por dependente (id → { dia, mes, ano }),
   // vive fora de montar() para sobreviver aos re-renders que cada blur
   // dispara. Sem isto: preencher "dia" grava dataNascimento="" (porque
   // mês/ano ainda faltam) e o re-render seguinte voltava a mostrar os 3
   // campos vazios — perdendo o "dia" já escrito antes de chegar a "mês".
-  // Bug apanhado no teste automático desta sessão (03/09/2026).
   const dataNascPendente = new Map();
   // Mesmo padrão acima, agora para a data de nascimento do(s) sujeito(s)
-  // passivo(s) (24/09/2026, NOVO campo — pedido do utilizador: suporte ao IRS
   // Jovem, que precisa da idade de cada titular, e que também resolve o
   // teto do PPR por idade que ainda usava sempre o valor mais alto por
   // falta desta data — ver engine/calculo-irs.js).
@@ -139,8 +162,12 @@ export async function renderVentanaPerfil({ container, anoFiscal, onAnoFiscalMud
     const limitesDeducoes = tabelaFiscalAtiva.limitesDeducoes;
     const configIrsJovem = tabelaFiscalAtiva.irsJovem;
 
+    const modelosAprendidos = await listarModelosAprendidos();
     container.innerHTML = `
-      <h2>${pt.perfil.titulo}</h2>
+      <h2>${pt.perfil.titulo} · ${escapeHtml(anoAtivo)}</h2>
+      <span data-autosave-slot></span>
+      ${household?.situacao !== "casal" && pessoas.length > 1 ? `<p class="aviso-confirmacao" role="alert">A situação indica um só titular, mas há ${escapeHtml(pessoas.length)} titulares registados. Ajuste a situação ou remova o titular a mais para a simulação ficar coerente.</p>` : ""}
+      ${household?.situacao === "casal" && pessoas.length < 2 ? `<p class="aviso-confirmacao" role="alert">Situação de casal com um só titular registado — adicione o segundo titular para comparar regimes.</p>` : ""}
 
       <div class="cartoes-grid">
       <div class="card">
@@ -149,7 +176,7 @@ export async function renderVentanaPerfil({ container, anoFiscal, onAnoFiscalMud
           <label for="agregado-situacao">${pt.perfil.situacaoLabel}</label>
           <select id="agregado-situacao" data-action="mudar-situacao">
             ${Object.entries(pt.onboarding.agregado.opcoes)
-              .map(([valor, o]) => `<option value="${valor}" ${household?.situacao === valor ? "selected" : ""}>${o.titulo}</option>`)
+              .map(([valor, o]) => `<option value="${escapeHtml(valor)}" ${household?.situacao === valor ? "selected" : ""}>${o.titulo}</option>`)
               .join("")}
           </select>
         </div>
@@ -159,7 +186,7 @@ export async function renderVentanaPerfil({ container, anoFiscal, onAnoFiscalMud
                 <label for="agregado-regime">${pt.onboarding.agregado.regimeTitulo}</label>
                 <select id="agregado-regime" data-action="mudar-regime">
                   ${Object.entries(pt.onboarding.agregado.regimes)
-                    .map(([valor, o]) => `<option value="${valor}" ${household?.regimeTributacao === valor ? "selected" : ""}>${o.titulo}</option>`)
+                    .map(([valor, o]) => `<option value="${escapeHtml(valor)}" ${household?.regimeTributacao === valor ? "selected" : ""}>${o.titulo}</option>`)
                     .join("")}
                 </select>
               </div>`
@@ -167,7 +194,6 @@ export async function renderVentanaPerfil({ container, anoFiscal, onAnoFiscalMud
         }
         ${pessoas
           .map((p, i) => {
-            // Data de nascimento do titular (24/09/2026, NOVO) — mesmo
             // padrão dia/mês/ano dos dependentes acima, com o mesmo motivo
             // (preservar o que já foi escrito entre re-renders a cada
             // blur). Usada para a idade em calcularIsencaoIrsJovem e para o
@@ -179,7 +205,6 @@ export async function renderVentanaPerfil({ container, anoFiscal, onAnoFiscalMud
             const anoNasc = pendenteNasc.ano ?? anoNascSalvo;
             const idadePessoa = idadeNoAno(p.dataNascimento, anoAtivo);
 
-            // IRS Jovem (24/09/2026, NOVO — ver texto legal completo em
             // data/legislacao-2026.js). "Ano do regime" derivado a partir
             // do ano em que a pessoa começou a usá-lo (simplificação v1:
             // assume-se que não houve anos sem rendimento A/B pelo meio —
@@ -200,28 +225,28 @@ export async function renderVentanaPerfil({ container, anoFiscal, onAnoFiscalMud
             return `
           <div class="doc-card" style="margin-top:var(--space-4)">
             <div class="row" style="gap:var(--space-2);flex-wrap:wrap;align-items:center">
-              <input type="text" data-pessoa-campo="nome" data-pessoa-id="${p.id}" value="${escapeHtml(p.nome ?? "")}" placeholder="${pt.perfil.agregadoNomePlaceholder}" style="flex:1 1 140px" />
-              <input type="text" data-pessoa-campo="nif" data-pessoa-id="${p.id}" value="${p.nif ?? ""}" placeholder="${pt.perfil.agregadoNifPlaceholder}" inputmode="numeric" maxlength="9" style="flex:1 1 110px" />
-              ${i > 0 ? `<button class="btn btn-ghost" data-action="remover-pessoa" data-pessoa-id="${p.id}" style="color:var(--pagar)">${pt.perfil.removerPessoa}</button>` : ""}
+              <label class="sr-only" for="pessoa-nome-${escapeHtml(p.id)}">Nome do titular ${i + 1}</label>
+              <input type="text" id="pessoa-nome-${escapeHtml(p.id)}" data-pessoa-campo="nome" data-pessoa-id="${escapeHtml(p.id)}" value="${escapeHtml(p.nome ?? "")}" placeholder="${escapeHtml(pt.perfil.agregadoNomePlaceholder)}" style="flex:1 1 140px" />
+              ${i > 0 ? `<button class="btn btn-ghost" data-action="remover-pessoa" data-pessoa-id="${escapeHtml(p.id)}" style="color:var(--pagar)">${pt.perfil.removerPessoa}</button>` : ""}
             </div>
             <div class="campo-data" style="margin-top:var(--space-4);margin-bottom:0">
-              <label>${pt.perfil.dataNascimentoLabel}</label>
+              <span class="field-label">${pt.perfil.dataNascimentoLabel}</span>
               <div class="campo-data__linha">
-                <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" placeholder="DD" class="campo-data__dia" data-pessoa-data-campo="dia" data-pessoa-id="${p.id}" value="${diaNasc}" />
-                <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" placeholder="MM" class="campo-data__mes" data-pessoa-data-campo="mes" data-pessoa-id="${p.id}" value="${mesNasc}" />
-                <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="AAAA" class="campo-data__ano" data-pessoa-data-campo="ano" data-pessoa-id="${p.id}" value="${anoNasc}" />
+                <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" placeholder="DD" aria-label="Dia de nascimento" class="campo-data__dia" data-pessoa-data-campo="dia" data-pessoa-id="${escapeHtml(p.id)}" value="${escapeHtml(diaNasc)}" />
+                <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" placeholder="MM" aria-label="Mês de nascimento" class="campo-data__mes" data-pessoa-data-campo="mes" data-pessoa-id="${escapeHtml(p.id)}" value="${escapeHtml(mesNasc)}" />
+                <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="AAAA" aria-label="Ano de nascimento" class="campo-data__ano" data-pessoa-data-campo="ano" data-pessoa-id="${escapeHtml(p.id)}" value="${escapeHtml(anoNasc)}" />
               </div>
-              ${idadePessoa !== null ? `<p class="field-hint">${pt.perfil.idadeEm} ${anoAtivo}: ${idadePessoa} ${pt.perfil.anos}</p>` : ""}
+              ${idadePessoa !== null ? `<p class="field-hint">${pt.perfil.idadeEm} ${escapeHtml(anoAtivo)}: ${escapeHtml(idadePessoa)} ${pt.perfil.anos}</p>` : ""}
             </div>
             <div class="row" style="gap:var(--space-2);flex-wrap:wrap;align-items:center;margin-top:var(--space-2)">
               <label style="display:flex;align-items:center;gap:4px;font-size:0.82rem">
-                <input type="checkbox" data-pessoa-campo="deficiencia" data-pessoa-id="${p.id}" ${p.deficiencia ? "checked" : ""} />
+                <input type="checkbox" data-pessoa-campo="deficiencia" data-pessoa-id="${escapeHtml(p.id)}" ${p.deficiencia ? "checked" : ""} />
                 ${pt.perfil.deficienciaLabel}
               </label>
               ${
                 p.deficiencia
                   ? `<label style="display:flex;align-items:center;gap:4px;font-size:0.82rem">
-                      <input type="checkbox" data-pessoa-campo="incapacidadeIgualOuSuperior90" data-pessoa-id="${p.id}" ${p.incapacidadeIgualOuSuperior90 ? "checked" : ""} />
+                      <input type="checkbox" data-pessoa-campo="incapacidadeIgualOuSuperior90" data-pessoa-id="${escapeHtml(p.id)}" ${p.incapacidadeIgualOuSuperior90 ? "checked" : ""} />
                       ${pt.perfil.incapacidade90Label}
                     </label>`
                   : ""
@@ -229,40 +254,40 @@ export async function renderVentanaPerfil({ container, anoFiscal, onAnoFiscalMud
             </div>
             ${p.deficiencia ? `<p class="field-hint" style="margin-top:var(--space-1)">${pt.perfil.deficienciaAjuda}</p>` : ""}
             <div class="field" style="margin-top:var(--space-2)">
-              <label for="atividade-categoria-b-${p.id}">${pt.perfil.atividadeCategoriaBLabel}</label>
-              <select id="atividade-categoria-b-${p.id}" data-pessoa-campo="atividadeCategoriaB" data-pessoa-id="${p.id}">
+              <label for="atividade-categoria-b-${escapeHtml(p.id)}">${pt.perfil.atividadeCategoriaBLabel}</label>
+              <select id="atividade-categoria-b-${escapeHtml(p.id)}" data-pessoa-campo="atividadeCategoriaB" data-pessoa-id="${escapeHtml(p.id)}">
                 ${Object.entries(pt.perfil.atividadeCategoriaBOpcoes)
-                  .map(([valor, label]) => `<option value="${valor}" ${(p.atividadeCategoriaB ?? "servicosGeral") === valor ? "selected" : ""}>${label}</option>`)
+                  .map(([valor, label]) => `<option value="${escapeHtml(valor)}" ${(p.atividadeCategoriaB ?? "servicosGeral") === valor ? "selected" : ""}>${escapeHtml(label)}</option>`)
                   .join("")}
               </select>
               <p class="field-hint">${pt.perfil.atividadeCategoriaBAjuda}</p>
             </div>
             <div class="field" style="margin-top:var(--space-2)">
-              <label for="despesas-b-${p.id}">${pt.perfil.despesasComprovadasBLabel}</label>
-              <input type="number" min="0" step="0.01" inputmode="decimal" id="despesas-b-${p.id}"
-                data-pessoa-campo="despesasComprovadasCategoriaBAnual" data-pessoa-id="${p.id}"
-                value="${p.despesasComprovadasCategoriaBAnual || ""}" placeholder="0,00" />
+              <label for="despesas-b-${escapeHtml(p.id)}">${pt.perfil.despesasComprovadasBLabel}</label>
+              <input type="text" inputmode="decimal" autocomplete="off" id="despesas-b-${escapeHtml(p.id)}"
+                data-pessoa-campo="despesasComprovadasCategoriaBAnual" data-pessoa-id="${escapeHtml(p.id)}"
+                value="${escapeHtml(formatarValorInput(p.despesasComprovadasCategoriaBAnual || null))}" placeholder="0,00" />
               <p class="field-hint">${pt.perfil.despesasComprovadasBAjuda}</p>
             </div>
             <div class="field" style="margin-top:var(--space-2)">
-              <label for="ss-b-${p.id}">${pt.perfil.contribuicoesSsBLabel}</label>
-              <input type="number" min="0" step="0.01" inputmode="decimal" id="ss-b-${p.id}"
-                data-pessoa-campo="contribuicoesSegurancaSocialCategoriaBAnual" data-pessoa-id="${p.id}"
-                value="${p.contribuicoesSegurancaSocialCategoriaBAnual || ""}" placeholder="0,00" />
+              <label for="ss-b-${escapeHtml(p.id)}">${pt.perfil.contribuicoesSsBLabel}</label>
+              <input type="text" inputmode="decimal" autocomplete="off" id="ss-b-${escapeHtml(p.id)}"
+                data-pessoa-campo="contribuicoesSegurancaSocialCategoriaBAnual" data-pessoa-id="${escapeHtml(p.id)}"
+                value="${escapeHtml(formatarValorInput(p.contribuicoesSegurancaSocialCategoriaBAnual || null))}" placeholder="0,00" />
               <p class="field-hint">${pt.perfil.contribuicoesSsBAjuda}</p>
             </div>
             <div class="field" style="margin-top:var(--space-2)">
-              <label for="quotizacao-ordem-${p.id}">${pt.perfil.quotizacaoOrdemLabel}</label>
-              <input type="number" min="0" step="0.01" inputmode="decimal" id="quotizacao-ordem-${p.id}"
-                data-pessoa-campo="quotizacaoOrdemProfissionalAnual" data-pessoa-id="${p.id}"
-                value="${p.quotizacaoOrdemProfissionalAnual || ""}" placeholder="0,00" />
+              <label for="quotizacao-ordem-${escapeHtml(p.id)}">${pt.perfil.quotizacaoOrdemLabel}</label>
+              <input type="text" inputmode="decimal" autocomplete="off" id="quotizacao-ordem-${escapeHtml(p.id)}"
+                data-pessoa-campo="quotizacaoOrdemProfissionalAnual" data-pessoa-id="${escapeHtml(p.id)}"
+                value="${escapeHtml(formatarValorInput(p.quotizacaoOrdemProfissionalAnual || null))}" placeholder="0,00" />
               <p class="field-hint">${pt.perfil.quotizacaoOrdemAjuda}</p>
             </div>
             <div class="field" style="margin-top:var(--space-2)">
-              <label for="encargos-lar-${p.id}">${pt.perfil.encargosLarLabel}</label>
-              <input type="number" min="0" step="0.01" inputmode="decimal" id="encargos-lar-${p.id}"
-                data-pessoa-campo="encargosLarAnual" data-pessoa-id="${p.id}"
-                value="${p.encargosLarAnual || ""}" placeholder="0,00" />
+              <label for="encargos-lar-${escapeHtml(p.id)}">${pt.perfil.encargosLarLabel}</label>
+              <input type="text" inputmode="decimal" autocomplete="off" id="encargos-lar-${escapeHtml(p.id)}"
+                data-pessoa-campo="encargosLarAnual" data-pessoa-id="${escapeHtml(p.id)}"
+                value="${escapeHtml(formatarValorInput(p.encargosLarAnual || null))}" placeholder="0,00" />
               <p class="field-hint">${pt.perfil.encargosLarAjuda}</p>
               ${
                 p.encargosLarAnual
@@ -272,7 +297,7 @@ export async function renderVentanaPerfil({ container, anoFiscal, onAnoFiscalMud
             </div>
             <div class="field" style="margin-top:var(--space-2)">
               <label style="display:flex;align-items:center;gap:4px;font-size:0.86rem;font-weight:500">
-                <input type="checkbox" data-pessoa-campo="irsJovemAtivo" data-pessoa-id="${p.id}" ${p.irsJovemAnoInicio ? "checked" : ""} />
+                <input type="checkbox" data-pessoa-campo="irsJovemAtivo" data-pessoa-id="${escapeHtml(p.id)}" ${p.irsJovemAnoInicio ? "checked" : ""} />
                 ${pt.perfil.irsJovemLabel}
               </label>
               <p class="field-hint">${pt.perfil.irsJovemAjuda}</p>
@@ -280,8 +305,8 @@ export async function renderVentanaPerfil({ container, anoFiscal, onAnoFiscalMud
                 p.irsJovemAnoInicio
                   ? `<div class="row" style="gap:var(--space-2);align-items:center;margin-top:var(--space-2);flex-wrap:wrap">
                       <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="AAAA"
-                        data-pessoa-campo="irsJovemAnoInicio" data-pessoa-id="${p.id}"
-                        value="${p.irsJovemAnoInicio}" style="width:80px;text-align:center;flex:none" />
+                        data-pessoa-campo="irsJovemAnoInicio" data-pessoa-id="${escapeHtml(p.id)}"
+                        value="${escapeHtml(p.irsJovemAnoInicio)}" style="width:80px;text-align:center;flex:none" />
                       <span class="field-hint">${pt.perfil.irsJovemAnoInicioLabel}</span>
                     </div>
                     ${resumoIrsJovem ? `<p class="field-hint" style="margin-top:4px">${resumoIrsJovem}</p>` : ""}`
@@ -313,55 +338,55 @@ export async function renderVentanaPerfil({ container, anoFiscal, onAnoFiscalMud
                   const mesNasc = pendente.mes ?? mesSalvo;
                   const anoNasc = pendente.ano ?? anoSalvo;
                   return `
-              <div class="doc-card" style="margin-bottom:var(--space-2)" data-dep-card="${d.id}">
-                <input type="text" data-dep-campo="nome" data-dep-id="${d.id}" value="${escapeHtml(d.nome ?? "")}" placeholder="${pt.perfil.dependenteNomePlaceholder}" style="width:100%;margin-bottom:var(--space-4)" />
+              <div class="doc-card" style="margin-bottom:var(--space-2)" data-dep-card="${escapeHtml(d.id)}">
+                <input type="text" data-dep-campo="nome" data-dep-id="${escapeHtml(d.id)}" value="${escapeHtml(d.nome ?? "")}" placeholder="${escapeHtml(pt.perfil.dependenteNomePlaceholder)}" aria-label="Nome do dependente" style="width:100%;margin-bottom:var(--space-4)" />
                 <div class="campo-data">
-                  <label>${pt.perfil.dataNascimentoLabel}</label>
+                  <span class="field-label">${pt.perfil.dataNascimentoLabel}</span>
                   <div class="campo-data__linha">
-                    <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" placeholder="DD" class="campo-data__dia" data-dep-data-campo="dia" data-dep-id="${d.id}" value="${diaNasc}" />
-                    <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" placeholder="MM" class="campo-data__mes" data-dep-data-campo="mes" data-dep-id="${d.id}" value="${mesNasc}" />
-                    <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="AAAA" class="campo-data__ano" data-dep-data-campo="ano" data-dep-id="${d.id}" value="${anoNasc}" />
+                    <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" placeholder="DD" aria-label="Dia de nascimento" class="campo-data__dia" data-dep-data-campo="dia" data-dep-id="${escapeHtml(d.id)}" value="${escapeHtml(diaNasc)}" />
+                    <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" placeholder="MM" aria-label="Mês de nascimento" class="campo-data__mes" data-dep-data-campo="mes" data-dep-id="${escapeHtml(d.id)}" value="${escapeHtml(mesNasc)}" />
+                    <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="AAAA" aria-label="Ano de nascimento" class="campo-data__ano" data-dep-data-campo="ano" data-dep-id="${escapeHtml(d.id)}" value="${escapeHtml(anoNasc)}" />
                   </div>
                 </div>
                 <div class="row" style="gap:var(--space-2);flex-wrap:wrap;align-items:center">
                   <label style="display:flex;align-items:center;gap:4px;font-size:0.82rem;white-space:nowrap">
-                    <input type="checkbox" data-dep-campo="guarda" data-dep-id="${d.id}" ${d.guarda === "partilhada" ? "checked" : ""} />
+                    <input type="checkbox" data-dep-campo="guarda" data-dep-id="${escapeHtml(d.id)}" ${d.guarda === "partilhada" ? "checked" : ""} />
                     ${pt.perfil.guardaPartilhada}
                   </label>
                   <label style="display:flex;align-items:center;gap:4px;font-size:0.82rem;white-space:nowrap">
-                    <input type="checkbox" data-dep-campo="residenciaAlternada" data-dep-id="${d.id}" ${d.residenciaAlternada ? "checked" : ""} />
+                    <input type="checkbox" data-dep-campo="residenciaAlternada" data-dep-id="${escapeHtml(d.id)}" ${d.residenciaAlternada ? "checked" : ""} />
                     ${pt.perfil.residenciaAlternada}
                   </label>
                   <label style="display:flex;align-items:center;gap:4px;font-size:0.82rem;white-space:nowrap">
-                    <input type="checkbox" data-dep-campo="incapazTrabalhar" data-dep-id="${d.id}" ${d.incapazTrabalhar ? "checked" : ""} />
+                    <input type="checkbox" data-dep-campo="incapazTrabalhar" data-dep-id="${escapeHtml(d.id)}" ${d.incapazTrabalhar ? "checked" : ""} />
                     ${pt.perfil.incapazTrabalhar}
                   </label>
                   <label style="display:flex;align-items:center;gap:4px;font-size:0.82rem;white-space:nowrap">
-                    <input type="checkbox" data-dep-campo="deficiencia" data-dep-id="${d.id}" ${d.deficiencia ? "checked" : ""} />
+                    <input type="checkbox" data-dep-campo="deficiencia" data-dep-id="${escapeHtml(d.id)}" ${d.deficiencia ? "checked" : ""} />
                     ${pt.perfil.deficienciaLabel}
                   </label>
                   ${
                     d.deficiencia
                       ? `<label style="display:flex;align-items:center;gap:4px;font-size:0.82rem;white-space:nowrap">
-                          <input type="checkbox" data-dep-campo="incapacidadeIgualOuSuperior90" data-dep-id="${d.id}" ${d.incapacidadeIgualOuSuperior90 ? "checked" : ""} />
+                          <input type="checkbox" data-dep-campo="incapacidadeIgualOuSuperior90" data-dep-id="${escapeHtml(d.id)}" ${d.incapacidadeIgualOuSuperior90 ? "checked" : ""} />
                           ${pt.perfil.incapacidade90Label}
                         </label>`
                       : ""
                   }
-                  <button class="btn btn-ghost" data-action="remover-dependente" data-dep-id="${d.id}" style="color:var(--pagar)">${pt.perfil.remover}</button>
+                  <button class="btn btn-ghost" data-action="remover-dependente" data-dep-id="${escapeHtml(d.id)}" style="color:var(--pagar)">${pt.perfil.remover}</button>
                 </div>
                 <div data-dep-guarda-ajuda>${d.guarda === "partilhada" || d.residenciaAlternada ? `<p class="field-hint" style="margin-top:var(--space-2)">${pt.perfil.guardaPartilhadaAjuda}</p>` : ""}</div>
                 <div class="field" style="margin-top:var(--space-2)">
-                  <label>${pt.perfil.dependenteRendimentoLabel}</label>
-                  <input type="number" min="0" step="0.01" inputmode="decimal" data-dep-campo="rendimentoProprioAnual" data-dep-id="${d.id}" value="${d.rendimentoProprioAnual || ""}" placeholder="0,00" />
+                  <span class="field-label">${pt.perfil.dependenteRendimentoLabel} (€)</span>
+                  <input type="text" inputmode="decimal" autocomplete="off" data-dep-campo="rendimentoProprioAnual" data-dep-id="${escapeHtml(d.id)}" value="${escapeHtml(formatarValorInput(d.rendimentoProprioAnual || null))}" placeholder="0,00" />
                   <p class="field-hint">${pt.perfil.dependenteRendimentoAjuda}</p>
                 </div>
                 <div class="field" style="margin-top:var(--space-2)">
-                  <label>${pt.perfil.encargosLarLabel}</label>
-                  <input type="number" min="0" step="0.01" inputmode="decimal" data-dep-campo="encargosLarAnual" data-dep-id="${d.id}" value="${d.encargosLarAnual || ""}" placeholder="0,00" />
+                  <span class="field-label">${pt.perfil.encargosLarLabel} (€)</span>
+                  <input type="text" inputmode="decimal" autocomplete="off" data-dep-campo="encargosLarAnual" data-dep-id="${escapeHtml(d.id)}" value="${escapeHtml(formatarValorInput(d.encargosLarAnual || null))}" placeholder="0,00" />
                 </div>
                 <p class="muted" style="margin-top:var(--space-2);font-size:0.8rem" data-dep-resumo>
-                  ${idade !== null ? `${pt.perfil.idadeEm} ${anoAtivo}: ${idade} ${pt.perfil.anos}` : pt.perfil.semDataNascimento}
+                  ${idade !== null ? `${pt.perfil.idadeEm} ${escapeHtml(anoAtivo)}: ${escapeHtml(idade)} ${pt.perfil.anos}` : pt.perfil.semDataNascimento}
                   · ${pt.perfil.deducaoDependenteLabel}: ${formatarMoeda(deducao)}${d.guarda === "partilhada" ? ` (${pt.perfil.guardaPartilhada.toLowerCase()})` : ""}
                 </p>
               </div>`;
@@ -380,28 +405,28 @@ export async function renderVentanaPerfil({ container, anoFiscal, onAnoFiscalMud
             ? ascendentes
                 .map(
                   (a) => `
-              <div class="doc-card" style="margin-bottom:var(--space-2)" data-asc-card="${a.id}">
-                <input type="text" data-asc-campo="nome" data-asc-id="${a.id}" value="${escapeHtml(a.nome ?? "")}" placeholder="${pt.perfil.ascendenteNomePlaceholder}" style="width:100%;margin-bottom:var(--space-2)" />
+              <div class="doc-card" style="margin-bottom:var(--space-2)" data-asc-card="${escapeHtml(a.id)}">
+                <input type="text" data-asc-campo="nome" data-asc-id="${escapeHtml(a.id)}" value="${escapeHtml(a.nome ?? "")}" placeholder="${escapeHtml(pt.perfil.ascendenteNomePlaceholder)}" aria-label="Nome do ascendente" style="width:100%;margin-bottom:var(--space-2)" />
                 <div class="row" style="gap:var(--space-2);flex-wrap:wrap;align-items:center">
                   <label style="display:flex;align-items:center;gap:4px;font-size:0.82rem">
-                    <input type="checkbox" data-asc-campo="comunhaoHabitacao" data-asc-id="${a.id}" ${a.comunhaoHabitacao !== false ? "checked" : ""} />
+                    <input type="checkbox" data-asc-campo="comunhaoHabitacao" data-asc-id="${escapeHtml(a.id)}" ${a.comunhaoHabitacao !== false ? "checked" : ""} />
                     ${pt.perfil.comunhaoHabitacao}
                   </label>
                   <label style="display:flex;align-items:center;gap:4px;font-size:0.82rem">
-                    <input type="checkbox" data-asc-campo="rendimentoDentroLimite" data-asc-id="${a.id}" ${a.rendimentoDentroLimite !== false ? "checked" : ""} />
+                    <input type="checkbox" data-asc-campo="rendimentoDentroLimite" data-asc-id="${escapeHtml(a.id)}" ${a.rendimentoDentroLimite !== false ? "checked" : ""} />
                     ${pt.perfil.rendimentoDentroLimite}
                   </label>
                   <label style="display:flex;align-items:center;gap:4px;font-size:0.82rem;white-space:nowrap">
-                    <input type="checkbox" data-asc-campo="deficiencia" data-asc-id="${a.id}" ${a.deficiencia ? "checked" : ""} />
+                    <input type="checkbox" data-asc-campo="deficiencia" data-asc-id="${escapeHtml(a.id)}" ${a.deficiencia ? "checked" : ""} />
                     ${pt.perfil.deficienciaLabel}
                   </label>
-                  <button class="btn btn-ghost" data-action="remover-ascendente" data-asc-id="${a.id}" style="color:var(--pagar)">${pt.perfil.removerAscendente}</button>
+                  <button class="btn btn-ghost" data-action="remover-ascendente" data-asc-id="${escapeHtml(a.id)}" style="color:var(--pagar)">${pt.perfil.removerAscendente}</button>
                 </div>
                 <div class="field" style="margin-top:var(--space-2)">
-                  <label for="asc-encargos-lar-${a.id}">${pt.perfil.encargosLarLabel}</label>
-                  <input type="number" min="0" step="0.01" inputmode="decimal" id="asc-encargos-lar-${a.id}"
-                    data-asc-campo="encargosLarAnual" data-asc-id="${a.id}"
-                    value="${a.encargosLarAnual || ""}" placeholder="0,00" />
+                  <label for="asc-encargos-lar-${escapeHtml(a.id)}">${pt.perfil.encargosLarLabel}</label>
+                  <input type="text" inputmode="decimal" autocomplete="off" id="asc-encargos-lar-${escapeHtml(a.id)}"
+                    data-asc-campo="encargosLarAnual" data-asc-id="${escapeHtml(a.id)}"
+                    value="${escapeHtml(formatarValorInput(a.encargosLarAnual || null))}" placeholder="0,00" />
                   ${a.encargosLarAnual ? `<p class="field-hint">${pt.perfil.deducaoLaresLabel}: ${formatarMoeda(valorDeducaoLares(a.encargosLarAnual, limitesDeducoes))}</p>` : ""}
                 </div>
                 <p class="muted" style="margin-top:var(--space-2);font-size:0.8rem">
@@ -423,19 +448,22 @@ export async function renderVentanaPerfil({ container, anoFiscal, onAnoFiscalMud
             .map((a) => {
               const ativo = a === anoAtivo;
               return `
-              <div class="row" data-ano-linha="${a}" style="gap:var(--space-2);align-items:center;justify-content:space-between;padding:8px 10px;border:1px solid ${ativo ? "var(--brass)" : "var(--hairline)"};border-radius:8px">
-                <button class="btn btn-ghost" data-action="usar-ano" data-ano="${a}" ${ativo ? "disabled" : ""} style="padding:4px 8px;font-weight:${ativo ? 700 : 400};flex:1;text-align:left">
-                  ${a}${ativo ? ` · ${pt.perfil.anoAtivoLabel}` : ""}
+              <div class="row" data-ano-linha="${escapeHtml(a)}" style="gap:var(--space-2);align-items:center;justify-content:space-between;padding:8px 10px;border:1px solid ${ativo ? "var(--brass)" : "var(--hairline)"};border-radius:8px">
+                <button class="btn btn-ghost" data-action="usar-ano" data-ano="${escapeHtml(a)}" ${ativo || !ANOS_SUPORTADOS.includes(a) ? "disabled" : ""} style="padding:4px 8px;font-weight:${ativo ? 700 : 400};flex:1;text-align:left">
+                  ${escapeHtml(a)}${ativo ? ` · ${pt.perfil.anoAtivoLabel}` : ""}${ANOS_SUPORTADOS.includes(a) ? "" : " · sem tabela ainda"}
                 </button>
-                ${ativo ? "" : `<button class="btn btn-ghost" data-action="remover-ano" data-ano="${a}" style="color:var(--pagar);flex:none">${pt.perfil.removerAno}</button>`}
+                ${ativo ? "" : `<button class="btn btn-ghost" data-action="remover-ano" data-ano="${escapeHtml(a)}" style="color:var(--pagar);flex:none">${pt.perfil.removerAno}</button>`}
               </div>`;
             })
             .join("")}
-          <button class="btn btn-secondary" data-action="novo-ano" style="margin-top:var(--space-1)">${pt.perfil.novoAno}</button>
+          ${ANOS_SUPORTADOS.includes(Math.max(...anosDisponiveis, anoAtivo) + 1)
+            ? `<button class="btn btn-secondary" data-action="novo-ano" style="margin-top:var(--space-1)">${pt.perfil.novoAno}</button>`
+            : `<button class="btn btn-secondary" disabled style="margin-top:var(--space-1)">Tabela de ${escapeHtml(Math.max(...anosDisponiveis, anoAtivo) + 1)} ainda não disponível</button>
+               <p class="field-hint">Anos com tabela nesta versão: ${ANOS_SUPORTADOS.map(escapeHtml).join(", ")}. Os dados de anos futuros ficam guardados até a tabela sair.</p>`}
           <div style="margin-top:var(--space-2)">
             <p class="field-hint" style="margin-bottom:var(--space-1)">${pt.perfil.adicionarAnoAnteriorLabel}</p>
             <div class="row" style="gap:var(--space-2)">
-              <input type="number" data-campo="ano-anterior" inputmode="numeric" placeholder="${pt.perfil.adicionarAnoAnteriorPlaceholder}" style="flex:1 1 90px" />
+              <label class="sr-only" for="ano-anterior">Ano fiscal anterior</label><input type="text" id="ano-anterior" data-campo="ano-anterior" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="${escapeHtml(pt.perfil.adicionarAnoAnteriorPlaceholder)}" style="flex:1 1 90px" />
               <button class="btn btn-secondary" data-action="adicionar-ano-anterior" style="flex:none">${pt.perfil.adicionarAnoAnteriorBotao}</button>
             </div>
           </div>
@@ -446,20 +474,30 @@ export async function renderVentanaPerfil({ container, anoFiscal, onAnoFiscalMud
         ${cabecalhoCartao("higiene", pt.perfil.higieneTitulo)}
         <p class="field-hint" style="margin-bottom:var(--space-3)">${pt.perfil.higieneCorpo}</p>
         <p class="field-hint" style="margin-bottom:var(--space-3)">
-          ${pt.perfil.revisaoFiscalPrefixo} ${revisaoFiscal.dataRevisao} · ${pt.perfil.revisaoFiscalProxima}: ${revisaoFiscal.proximaRevisaoPrevista}.
+          ${pt.perfil.revisaoFiscalPrefixo} ${escapeHtml(revisaoFiscal.dataRevisao)} · ${pt.perfil.revisaoFiscalProxima}: ${escapeHtml(revisaoFiscal.proximaRevisaoPrevista)}.
         </p>
+        <p class="aviso-confirmacao" role="note"><strong>Backup sem encriptação:</strong> o ficheiro JSON exportado contém todos os seus dados em texto legível. Guarde-o num sítio seguro e nunca o envie por email. Limpar os dados do site no browser apaga a simulação deste dispositivo.</p>
         <div class="stack" style="gap:var(--space-2)">
           <button class="btn btn-secondary btn-block" data-action="exportar-tudo">${pt.perfil.exportarTudo}</button>
           <button class="btn btn-secondary btn-block" data-action="importar-tudo">${pt.perfil.importarTudo}</button>
           <input type="file" accept="application/json" data-input="importar-tudo" hidden />
           <button class="btn btn-ghost btn-block" data-action="limpar-ano" style="color:var(--pagar)">
-            ${pt.perfil.limparAno}${anoAtivo}
+            ${pt.perfil.limparAno}${escapeHtml(anoAtivo)}
           </button>
           <button class="btn btn-ghost btn-block" data-action="limpar-tudo" style="color:var(--pagar)">
             ${pt.perfil.limparTudo}
           </button>
         </div>
       </div>
+
+      ${modelosAprendidos !== null ? `
+      <div class="card">
+        ${cabecalhoCartao("higiene", "Modelos aprendidos de talões")}
+        <p class="field-hint">Correções de classificação que pediu para lembrar, por entidade empregadora. Apague as que já não quiser aplicar.</p>
+        ${modelosAprendidos.length ? `<ul class="stack" style="list-style:none;padding:0">
+          ${modelosAprendidos.map((m) => `<li class="row-between"><span>Entidade ${escapeHtml(m.nif ?? m.id ?? "")} · ${escapeHtml(Object.keys(m.correcoes ?? {}).length)} correções</span><button type="button" class="btn btn-ghost" data-action="apagar-modelo" data-modelo-id="${escapeHtml(m.nif ?? m.id ?? "")}" style="color:var(--pagar)">Apagar</button></li>`).join("")}
+        </ul>` : `<p class="empty-state">Sem modelos aprendidos. A opção «lembrar» na confirmação de um talão vem desmarcada por omissão.</p>`}
+      </div>` : ""}
 
       <div class="card">
         ${cabecalhoCartao("navegacao", pt.perfil.navegacaoTitulo)}
@@ -470,11 +508,11 @@ export async function renderVentanaPerfil({ container, anoFiscal, onAnoFiscalMud
       <p class="disclaimer">${pt.ventana14.disclaimer}</p>
       <p class="copyright-line">© ${new Date().getFullYear()} ${pt.perfil.copyrightTexto}</p>
       <p class="copyright-line" style="margin-top:var(--space-1)">
-        ${pt.perfil.versaoAtualPrefixo} ${VERSAO_ATUAL} ·
+        ${pt.perfil.versaoAtualPrefixo} ${escapeHtml(VERSAO_ATUAL)} ·
         <button data-action="toggle-historico-versoes" style="font:inherit;color:inherit;text-decoration:underline;background:none;border:none;padding:0;cursor:pointer">${pt.perfil.historicoVersoesMostrar}</button>
       </p>
       <ul data-historico-versoes hidden style="list-style:none;padding:0;margin:var(--space-1) 0 0;font-size:.8rem;color:var(--muted)">
-        ${HISTORICO_VERSOES.map((v) => `<li style="padding:2px 0">${v.versao} — ${v.resumo}</li>`).join("")}
+        ${HISTORICO_VERSOES.map((v) => `<li style="padding:2px 0">${escapeHtml(v.versao)} — ${escapeHtml(v.resumo)}</li>`).join("")}
       </ul>
     `;
 
@@ -486,6 +524,9 @@ export async function renderVentanaPerfil({ container, anoFiscal, onAnoFiscalMud
     // classe de bug já vista no ecrã de confirmação (ver
     // ui/components/confirmacao.js): nunca ler/gravar a partir de uma
     // cópia desatualizada quando há mais do que um caminho de edição.
+    const indicador = criarIndicadorGuardado(container.querySelector("[data-autosave-slot]"));
+    const gravarComAviso = (fn) => gravarComIndicador(indicador, fn);
+
     async function gravarTodosOsCamposVisiveis() {
       const porId = new Map();
       const getAtual = (id) => {
@@ -499,7 +540,11 @@ export async function renderVentanaPerfil({ container, anoFiscal, onAnoFiscalMud
         const campo = el.dataset.depCampo;
         if (campo === "guarda") atual[campo] = el.checked ? "partilhada" : "exclusiva";
         else if (el.type === "checkbox") atual[campo] = el.checked;
-        else if (el.type === "number") { const v = el.value === "" ? 0 : Number(el.value); atual[campo] = Number.isFinite(v) ? v : 0; }
+        else if (el.dataset.depCampo === "rendimentoProprioAnual" || el.dataset.depCampo === "encargosLarAnual") {
+          const r = parseValorPt(el.value);
+          if (!r.ok) { mostrarErroCampo(el, r.erro); }
+          else { limparErroCampo(el); atual[campo] = r.valor ?? 0; }
+        }
         else atual[campo] = el.value;
       });
       // "incapacidade ≥90%" sem "deficiência" marcado não faz sentido —
@@ -519,7 +564,11 @@ export async function renderVentanaPerfil({ container, anoFiscal, onAnoFiscalMud
         const valor = el.value ? String(el.value).padStart(campo === "ano" ? 4 : 2, "0") : "";
         pendente[campo] = valor;
         dataNascPendente.set(id, pendente);
-        atual.dataNascimento = pendente.ano && pendente.mes && pendente.dia ? `${pendente.ano}-${pendente.mes}-${pendente.dia}` : "";
+        if (pendente.ano && pendente.mes && pendente.dia) {
+          const v = validarDataNascimento(pendente.dia, pendente.mes, pendente.ano, { tipo: "dependente" });
+          if (!v.ok) { mostrarErroCampo(el, v.erro); atual.dataNascimento = ""; }
+          else { limparErroCampo(el); atual.dataNascimento = v.iso; }
+        } else atual.dataNascimento = "";
       });
       for (const dependente of porId.values()) await saveDependente(dependente);
     }
@@ -531,22 +580,21 @@ export async function renderVentanaPerfil({ container, anoFiscal, onAnoFiscalMud
     // (o browser já tinha decidido focar o campo seguinte, mas esse campo
     // deixava de existir um instante depois, quando o DOM era todo
     // reconstruído) — era essa a causa real do "o tabulador não funciona"
-    // reportado (03/09/2026), não o Tab em si. Atualizar só o texto do
     // resumo evita o problema completamente, em vez de tentar adivinhar
     // para onde devolver o foco depois.
     async function gravarEAtualizarResumo() {
-      await gravarTodosOsCamposVisiveis();
+      await gravarComAviso(() => gravarTodosOsCamposVisiveis());
       const dependentesAtuais = (await getDependentes()).sort((a, b) => (a.id ?? 0) - (b.id ?? 0));
       const valoresDeps = valoresDeducaoDependentes(dependentesAtuais, anoAtivo, limitesDeducoes);
       dependentesAtuais.forEach((d, i) => {
-        const cartao = container.querySelector(`[data-dep-card="${d.id}"]`);
+        const cartao = container.querySelector(`[data-dep-card="${escapeHtml(d.id)}"]`);
         if (!cartao) return;
         const idade = idadeNoAno(d.dataNascimento, anoAtivo);
         const deducao = valoresDeps[i];
         const resumo = cartao.querySelector("[data-dep-resumo]");
         if (resumo) {
           resumo.innerHTML = `
-            ${idade !== null ? `${pt.perfil.idadeEm} ${anoAtivo}: ${idade} ${pt.perfil.anos}` : pt.perfil.semDataNascimento}
+            ${idade !== null ? `${pt.perfil.idadeEm} ${escapeHtml(anoAtivo)}: ${escapeHtml(idade)} ${pt.perfil.anos}` : pt.perfil.semDataNascimento}
             · ${pt.perfil.deducaoDependenteLabel}: ${formatarMoeda(deducao)}${d.guarda === "partilhada" ? ` (${pt.perfil.guardaPartilhada.toLowerCase()})` : ""}
           `;
         }
@@ -614,18 +662,23 @@ export async function renderVentanaPerfil({ container, anoFiscal, onAnoFiscalMud
     async function gravarPessoa(id, { reRenderizar = false } = {}) {
       const pessoaOriginal = pessoas.find((p) => p.id === id) ?? { id };
       const atual = { ...pessoaOriginal };
-      container.querySelectorAll(`[data-pessoa-id="${id}"]`).forEach((campoEl) => {
+      container.querySelectorAll(`[data-pessoa-id="${cssEscape(id)}"]`).forEach((campoEl) => {
         const campo = campoEl.dataset.pessoaCampo;
         if (!campo) return; // data-pessoa-data-campo (dia/mes/ano) tratado à parte, abaixo
-        if (campoEl.type === "checkbox") {
+        if (campo === "irsJovemAtivo") {
+          // Antes do ramo genérico de checkbox: desligar limpa o ano de
+          // início e o campo transitório nunca é gravado.
+          atual.irsJovemAnoInicio = campoEl.checked ? atual.irsJovemAnoInicio || anoAtivo : null;
+          delete atual.irsJovemAtivo;
+        } else if (campoEl.type === "checkbox") {
           atual[campo] = campoEl.checked;
-        } else if (campoEl.type === "number") {
-          // quotizacaoOrdemProfissionalAnual (22/09/2026) — campo em €,
+        } else if (["quotizacaoOrdemProfissionalAnual","despesasComprovadasCategoriaBAnual","contribuicoesSegurancaSocialCategoriaBAnual","encargosLarAnual"].includes(campo)) {
           // igual ao padrão já usado em ventana-deducoes.js: vazio = 0, não
           // uma string vazia (o motor faz contas diretamente com este
           // valor, ver calcularDeducoesEspecificas em engine/calculo-irs.js).
-          const valor = campoEl.value === "" ? 0 : Number(campoEl.value);
-          atual[campo] = Number.isFinite(valor) ? valor : 0;
+          const r = parseValorPt(campoEl.value);
+          if (!r.ok) mostrarErroCampo(campoEl, r.erro);
+          else { limparErroCampo(campoEl); atual[campo] = r.valor ?? 0; }
         } else if (campo === "irsJovemAnoInicio") {
           // Texto (não number, mesmo motivo dos campos dia/mês/ano acima —
           // evitar o spinner nativo) — guardado como número para o motor
@@ -641,13 +694,17 @@ export async function renderVentanaPerfil({ container, anoFiscal, onAnoFiscalMud
           // seguir); desligar = limpa o ano de início.
           atual.irsJovemAnoInicio = campoEl.checked ? atual.irsJovemAnoInicio || anoAtivo : null;
         } else {
-          atual[campo] = campoEl.value;
+          atual[campo] = campo === "nome" ? campoEl.value.trim() : campoEl.value;
         }
       });
       // "incapacidade ≥90%" sem "deficiência" marcado não faz sentido —
       // limpa-o se a deficiência for desmarcada, em vez de deixar um valor
       // órfão na base de dados que o motor ignoraria de qualquer forma.
       if (!atual.deficiencia) atual.incapacidadeIgualOuSuperior90 = false;
+      // IRS Jovem desligado vence o campo ano ainda presente no DOM.
+      const chkIrsJovem = container.querySelector(`[data-pessoa-campo="irsJovemAtivo"][data-pessoa-id="${cssEscape(id)}"]`);
+      if (chkIrsJovem && !chkIrsJovem.checked) atual.irsJovemAnoInicio = null;
+      delete atual.irsJovemAtivo;
       // Data de nascimento (dia/mês/ano separados, ver
       // data-pessoa-data-campo abaixo) — só sobrescreve se os 3 campos já
       // estiverem preenchidos, para não apagar um valor já gravado por
@@ -655,13 +712,18 @@ export async function renderVentanaPerfil({ container, anoFiscal, onAnoFiscalMud
       // dependentes).
       const pendenteNasc = pessoaDataNascPendente.get(id);
       if (pendenteNasc?.ano && pendenteNasc?.mes && pendenteNasc?.dia) {
-        atual.dataNascimento = `${pendenteNasc.ano}-${pendenteNasc.mes}-${pendenteNasc.dia}`;
+        const v = validarDataNascimento(pendenteNasc.dia, pendenteNasc.mes, pendenteNasc.ano, { tipo: "titular" });
+        if (v.ok) atual.dataNascimento = v.iso;
+        else {
+          const campoAno = container.querySelector(`[data-pessoa-data-campo="ano"][data-pessoa-id="${cssEscape(id)}"]`);
+          if (campoAno) mostrarErroCampo(campoAno, v.erro);
+        }
       }
-      await savePessoa(atual);
+      await gravarComAviso(() => savePessoa(atual));
       if (reRenderizar) await montar();
     }
 
-    container.querySelectorAll('[data-pessoa-campo="nome"], [data-pessoa-campo="nif"], [data-pessoa-campo="quotizacaoOrdemProfissionalAnual"], [data-pessoa-campo="despesasComprovadasCategoriaBAnual"], [data-pessoa-campo="contribuicoesSegurancaSocialCategoriaBAnual"]').forEach((el) => {
+    container.querySelectorAll('[data-pessoa-campo="nome"], [data-pessoa-campo="quotizacaoOrdemProfissionalAnual"], [data-pessoa-campo="despesasComprovadasCategoriaBAnual"], [data-pessoa-campo="contribuicoesSegurancaSocialCategoriaBAnual"]').forEach((el) => {
       el.addEventListener("blur", () => gravarPessoa(el.dataset.pessoaId));
     });
     container.querySelectorAll('[data-pessoa-campo="encargosLarAnual"]').forEach((el) => {
@@ -704,7 +766,7 @@ export async function renderVentanaPerfil({ container, anoFiscal, onAnoFiscalMud
 
     container.querySelector('[data-action="adicionar-pessoa"]')?.addEventListener("click", async () => {
       const novoId = pessoas.some((p) => p.id === "A") ? "B" : "A";
-      await savePessoa({ id: novoId, nome: "", nif: "" });
+      await savePessoa({ id: novoId, nome: "" });
       if (household?.situacao !== "casal") {
         await saveHousehold({ ...household, situacao: "casal", regimeTributacao: household?.regimeTributacao ?? "comparar_ambos" });
       }
@@ -713,19 +775,25 @@ export async function renderVentanaPerfil({ container, anoFiscal, onAnoFiscalMud
 
     container.querySelectorAll('[data-action="remover-pessoa"]').forEach((el) =>
       el.addEventListener("click", async () => {
-        const confirmar = window.confirm(pt.perfil.confirmarRemoverPessoa);
+        const pessoa = pessoas.find((x) => String(x.id) === String(el.dataset.pessoaId));
+        const confirmar = await dialogoConfirmacao({ titulo: "Remover titular?", corpo: `<p>${escapeHtml(pt.perfil.confirmarRemoverPessoa)}</p>`, confirmarLabel: "Remover", perigo: true });
         if (!confirmar) return;
         await removePessoa(el.dataset.pessoaId);
         await montar();
+        if (pessoa) mostrarToast("Titular removido.", { acaoLabel: "Desfazer", onAcao: async () => { await savePessoa(pessoa); await montar(); } });
       })
     );
 
     container.querySelectorAll('[data-action="remover-dependente"]').forEach((el) =>
       el.addEventListener("click", async () => {
         const id = Number(el.dataset.depId);
+        const dependente = dependentes.find((x) => x.id === id);
+        const confirmar = await dialogoConfirmacao({ titulo: "Remover dependente?", corpo: "<p>Pode desfazer logo a seguir.</p>", confirmarLabel: "Remover", perigo: true });
+        if (!confirmar) return;
         dataNascPendente.delete(id);
         await removeDependente(id);
         await montar();
+        if (dependente) mostrarToast("Dependente removido.", { acaoLabel: "Desfazer", onAcao: async () => { await saveDependente(dependente); await montar(); } });
       })
     );
 
@@ -734,7 +802,6 @@ export async function renderVentanaPerfil({ container, anoFiscal, onAnoFiscalMud
       await montar();
     });
 
-    // Ascendentes a cargo — NOVO (04/09/2026). Bem mais simples que
     // dependentes (sem data de nascimento/guarda partilhada), por isso não
     // precisa do padrão "gravarTodosOsCamposVisiveis" + resumo separado:
     // grava tudo e volta a montar() de cada vez, já que não há um campo de
@@ -743,18 +810,18 @@ export async function renderVentanaPerfil({ container, anoFiscal, onAnoFiscalMud
     async function gravarAscendente(id) {
       const original = ascendentes.find((a) => a.id === id) ?? { id };
       const atual = { ...original };
-      container.querySelectorAll(`[data-asc-id="${id}"]`).forEach((el) => {
+      container.querySelectorAll(`[data-asc-id="${cssEscape(id)}"]`).forEach((el) => {
         if (el.type === "checkbox") {
           atual[el.dataset.ascCampo] = el.checked;
-        } else if (el.type === "number") {
-          // encargosLarAnual (24/09/2026) — mesmo padrão de quotizacaoOrdemProfissionalAnual: vazio = 0.
-          const valor = el.value === "" ? 0 : Number(el.value);
-          atual[el.dataset.ascCampo] = Number.isFinite(valor) ? valor : 0;
+        } else if (el.dataset.ascCampo === "encargosLarAnual") {
+          const r = parseValorPt(el.value);
+          if (!r.ok) mostrarErroCampo(el, r.erro);
+          else { limparErroCampo(el); atual[el.dataset.ascCampo] = r.valor ?? 0; }
         } else {
           atual[el.dataset.ascCampo] = el.value;
         }
       });
-      await saveAscendente(atual);
+      await gravarComAviso(() => saveAscendente(atual));
     }
 
     container.querySelectorAll('[data-asc-campo="nome"]').forEach((el) => {
@@ -775,8 +842,21 @@ export async function renderVentanaPerfil({ container, anoFiscal, onAnoFiscalMud
 
     container.querySelectorAll('[data-action="remover-ascendente"]').forEach((el) =>
       el.addEventListener("click", async () => {
-        await removeAscendente(Number(el.dataset.ascId));
+        const id = Number(el.dataset.ascId);
+        const ascendente = ascendentes.find((x) => x.id === id);
+        const confirmar = await dialogoConfirmacao({ titulo: "Remover ascendente?", corpo: "<p>Pode desfazer logo a seguir.</p>", confirmarLabel: "Remover", perigo: true });
+        if (!confirmar) return;
+        await removeAscendente(id);
         await montar();
+        if (ascendente) mostrarToast("Ascendente removido.", { acaoLabel: "Desfazer", onAcao: async () => { await saveAscendente(ascendente); await montar(); } });
+      })
+    );
+    container.querySelectorAll('[data-action="apagar-modelo"]').forEach((el) =>
+      el.addEventListener("click", async () => {
+        const ok = await dialogoConfirmacao({ titulo: "Apagar modelo aprendido?", corpo: "<p>As correções lembradas desta entidade deixam de ser aplicadas.</p>", confirmarLabel: "Apagar", perigo: true });
+        if (!ok) return;
+        if (await apagarModeloAprendido(el.dataset.modeloId)) { mostrarToast("Modelo apagado."); await montar(); }
+        else mostrarToast("Não foi possível apagar o modelo.");
       })
     );
 
@@ -788,6 +868,7 @@ export async function renderVentanaPerfil({ container, anoFiscal, onAnoFiscalMud
     container.querySelectorAll('[data-action="usar-ano"]').forEach((el) =>
       el.addEventListener("click", async () => {
         const novoAno = Number(el.dataset.ano);
+        if (!ANOS_SUPORTADOS.includes(novoAno)) return;
         await definirAnoFiscalAtivo(novoAno);
         onAnoFiscalMudou?.(novoAno);
         await montar();
@@ -797,61 +878,56 @@ export async function renderVentanaPerfil({ container, anoFiscal, onAnoFiscalMud
     container.querySelectorAll('[data-action="remover-ano"]').forEach((el) =>
       el.addEventListener("click", async () => {
         const ano = Number(el.dataset.ano);
-        const confirmar = window.confirm(
-          `${pt.perfil.confirmarRemoverAno} ${ano}?\n\n${pt.perfil.confirmarRemoverAnoCorpo}\n${pt.perfil.confirmarLimparAvisoBackup}`
-        );
+        const confirmar = await dialogoConfirmacao({
+          titulo: `Apagar os dados de ${ano}?`,
+          corpo: `<p>${escapeHtml(pt.perfil.confirmarRemoverAnoCorpo)} ${escapeHtml(pt.perfil.confirmarLimparAvisoBackup)}</p>`,
+          confirmarLabel: "Apagar ano",
+          perigo: true,
+        });
         if (!confirmar) return;
         await limparAnoFiscal(ano);
-        // O ano removido nunca é o ativo (o botão não aparece nesse caso),
-        // por isso não é preciso escolher um ano de recurso aqui — o ano
-        // ativo mantém-se o que já estava.
         await montar();
       })
     );
 
     container.querySelector('[data-action="novo-ano"]')?.addEventListener("click", async () => {
       const proximo = Math.max(...anosDisponiveis, anoAtivo) + 1;
+      if (!ANOS_SUPORTADOS.includes(proximo)) return;
       await definirAnoFiscalAtivo(proximo);
       onAnoFiscalMudou?.(proximo);
       await montar();
     });
 
-    // Pedido do utilizador (04/09/2026): "Podemos colocar o ano fiscal a partir
-    // de 2025 [...] fazer uma simulação retrospetiva e ver se coincide."
-    // O botão "novo-ano" acima só avança (max+1) — pensado para começar o
-    // exercício seguinte. Este segundo caminho deixa escolher QUALQUER
-    // ano, incluindo anos anteriores ao atual, desde que exista tabela
-    // fiscal (data/legislacao-2026.js) para esse ano — obterTabelaFiscal
-    // lança um erro claro com a lista de anos disponíveis quando não há,
-    // e é esse erro que aproveitamos para a mensagem de aviso ao
-    // utilizador, em vez de duplicar a lista aqui.
     container.querySelector('[data-action="adicionar-ano-anterior"]')?.addEventListener("click", async () => {
       const campo = container.querySelector('[data-campo="ano-anterior"]');
       const ano = Number(campo?.value);
-      if (!ano || !Number.isInteger(ano)) return;
-      try {
-        obterTabelaFiscal(ano);
-      } catch (err) {
-        const anosSuportados = err.message.match(/Anos disponíveis: (.+)\)?$/)?.[1] ?? "";
-        window.alert(`${pt.perfil.anoFiscalSemSuporte}: ${anosSuportados}`);
+      if (!Number.isInteger(ano) || !ANOS_SUPORTADOS.includes(ano)) {
+        if (campo) mostrarErroCampo(campo, `Ano sem tabela nesta versão. Anos disponíveis: ${ANOS_SUPORTADOS.join(", ")}.`);
         return;
       }
+      limparErroCampo(campo);
       await definirAnoFiscalAtivo(ano);
       onAnoFiscalMudou?.(ano);
       await montar();
     });
 
-    container.querySelector('[data-action="exportar-tudo"]')?.addEventListener("click", async () => {
+    async function exportarComAviso() {
+      const ok = await dialogoConfirmacao({
+        titulo: "Exportar backup sem encriptação?",
+        corpo: "<p>O ficheiro JSON contém todos os dados (titulares, documentos e valores) em texto legível, sem palavra-passe. Guarde-o num sítio seguro e não o envie por email.</p>",
+        confirmarLabel: "Exportar na mesma",
+      });
+      if (!ok) return false;
       const dump = await exportarTudo();
       descarregarJSON(dump, `antecipa-backup-${new Date().toISOString().slice(0, 10)}.json`);
+      mostrarToast("Backup exportado (sem encriptação).");
+      return true;
+    }
+    container.querySelector('[data-action="exportar-tudo"]')?.addEventListener("click", async () => {
+      try { await exportarComAviso(); }
+      catch (err) { console.error("[Antecipa] Erro ao exportar:", err); mostrarToast("Não foi possível exportar o backup."); }
     });
 
-    // Importar dados de um backup (ex.: exportado noutro navegador/
-    // dispositivo) — pedido do utilizador (21/09/2026): mover a simulação real
-    // do Safari para outro browser para depuração. Confirma sempre antes
-    // (substitui tudo o que já estiver gravado aqui) e recarrega a app no
-    // fim para que todas as ventanas releiam os dados novos do zero, em
-    // vez de tentar re-renderizar tudo em memória.
     container.querySelector('[data-action="importar-tudo"]')?.addEventListener("click", () => {
       container.querySelector('[data-input="importar-tudo"]')?.click();
     });
@@ -859,23 +935,66 @@ export async function renderVentanaPerfil({ container, anoFiscal, onAnoFiscalMud
       const ficheiro = e.target.files?.[0];
       e.target.value = "";
       if (!ficheiro) return;
-      if (!window.confirm(pt.perfil.importarTudoConfirmar)) return;
       try {
-        const texto = await ficheiro.text();
-        const dump = JSON.parse(texto);
+        if (ficheiro.size > 2 * 1024 * 1024) throw new Error("Ficheiro demasiado grande para um backup do Antecipa (máximo 2 MB).");
+        const dump = JSON.parse(await ficheiro.text());
+        // Validador de backup da camada de segurança, quando existir.
+        const validar = armazenamento.validarBackup ?? armazenamento.validarDumpBackup ?? armazenamento.validarImportacao ?? null;
+        let resumoValidado = null;
+        if (typeof validar === "function") {
+          resumoValidado = await validar(dump);
+          if (resumoValidado && resumoValidado.ok === false) {
+            throw new Error(resumoValidado.erro ?? resumoValidado.mensagem ?? "Backup inválido.");
+          }
+        }
+        const stores = dump?.stores ?? {};
+        const contar = (nome) => Array.isArray(stores[nome]) ? stores[nome].length : 0;
+        const anosBackup = [...new Set([...(stores.documentos ?? []), ...(stores.deducoesColeta ?? [])].map((r) => r?.anoFiscal).filter(Boolean))].sort();
+        const nomesPessoas = (stores.pessoas ?? []).map((x) => x?.nome).filter(Boolean);
+        const resumo = resumoValidado?.resumo ?? resumoValidado?.preview ?? null;
+        const corpo = resumo && typeof resumo === "string"
+          ? `<p>${escapeHtml(resumo)}</p>`
+          : `<ul>
+              <li>Versão do backup: ${escapeHtml(dump?.versao ?? "desconhecida")}${dump?.exportadoEm ? ` · exportado a ${escapeHtml(formatarDataHora(dump.exportadoEm))}` : ""}</li>
+              <li>Titulares: ${escapeHtml(contar("pessoas"))}${nomesPessoas.length ? ` (${nomesPessoas.map(escapeHtml).join(", ")})` : ""}</li>
+              <li>Dependentes: ${escapeHtml(contar("dependentes"))} · Ascendentes: ${escapeHtml(contar("ascendentes"))}</li>
+              <li>Documentos: ${escapeHtml(contar("documentos"))} · Rubricas: ${escapeHtml(contar("rubricas"))}</li>
+              <li>Anos com dados: ${anosBackup.length ? anosBackup.map(escapeHtml).join(", ") : "nenhum"}</li>
+            </ul>
+            <p><strong>Isto substitui todos os dados atuais deste dispositivo.</strong> Considere exportar primeiro um backup do estado atual.</p>`;
+        const confirmar = await dialogoConfirmacao({
+          titulo: "Importar este backup?",
+          corpo,
+          confirmarLabel: "Substituir e importar",
+          cancelarLabel: "Cancelar",
+          perigo: true,
+        });
+        if (!confirmar) return;
+        // Snapshot para desfazer, quando a camada de storage o suporta.
+        const snapshot = await exportarTudo().catch(() => null);
         await importarTudo(dump);
-        window.alert(pt.perfil.importarTudoSucesso);
-        window.location.reload();
+        mostrarToast("Dados importados.", snapshot ? {
+          acaoLabel: "Desfazer importação",
+          duracaoMs: 15000,
+          onAcao: async () => { await importarTudo(snapshot); window.location.reload(); },
+        } : {});
+        setTimeout(() => window.location.reload(), snapshot ? 15000 : 800);
       } catch (err) {
         console.error("[Antecipa] Erro ao importar backup:", err);
-        window.alert(`${pt.perfil.importarTudoErro}: ${err.message ?? err}`);
+        await dialogoAviso({
+          titulo: "Não foi possível importar",
+          corpo: `<p>${escapeHtml(err?.message ?? "Ficheiro inválido.")}</p><p>Os dados atuais não foram alterados.</p>`,
+        });
       }
     });
 
     container.querySelector('[data-action="limpar-ano"]')?.addEventListener("click", async () => {
-      const confirmar = window.confirm(
-        `${pt.perfil.confirmarLimparAno} ${anoAtivo}?\n\n${pt.perfil.confirmarLimparAvisoBackup}`
-      );
+      const confirmar = await dialogoConfirmacao({
+        titulo: `Apagar os dados de ${anoAtivo}?`,
+        corpo: `<p>${escapeHtml(pt.perfil.confirmarLimparAvisoBackup)}</p>`,
+        confirmarLabel: "Apagar ano",
+        perigo: true,
+      });
       if (!confirmar) return;
       await limparAnoFiscal(anoAtivo);
       onAnoFiscalMudou?.(anoAtivo);
@@ -883,9 +1002,16 @@ export async function renderVentanaPerfil({ container, anoFiscal, onAnoFiscalMud
     });
 
     container.querySelector('[data-action="limpar-tudo"]')?.addEventListener("click", async () => {
-      const confirmar = window.confirm(`${pt.perfil.confirmarLimparTudo}\n\n${pt.perfil.confirmarLimparAvisoBackup}`);
+      const confirmar = await dialogoConfirmacao({
+        titulo: "Apagar tudo e recomeçar?",
+        corpo: `<p>${escapeHtml(pt.perfil.confirmarLimparTudo)} ${escapeHtml(pt.perfil.confirmarLimparAvisoBackup)}</p>`,
+        confirmarLabel: "Apagar tudo",
+        perigo: true,
+      });
       if (!confirmar) return;
-      await limparTudo();
+      const apagarTotal = armazenamento.apagarTudoTotal ?? armazenamento.limparTudoTotal ?? armazenamento.apagarTodosOsDados ?? null;
+      if (typeof apagarTotal === "function") await apagarTotal();
+      else await limparTudo();
       window.location.reload();
     });
 

@@ -1,5 +1,5 @@
 // ui/ventana-14.js
-// Ventana 14 — Simulação (secção 8.4): selo + desglose 1→25 (adaptado às
+// Simulação: selo + detalhe 1→25 (adaptado às
 // 11 etapas do motor, cada uma referenciando a linha oficial equivalente)
 // + modo comparação + disclaimer + exportação PDF.
 
@@ -14,7 +14,9 @@ import {
   getDeducoesColeta,
   saveAjusteManual,
   removeAjusteManual,
+  saveHousehold,
 } from "../storage/db.js";
+import { parseValorPt, formatarValorInput, mostrarErroCampo, limparErroCampo, mostrarToast } from "./utils/validacao.js";
 import { projetarAno, achatarRubricasDoAno } from "../engine/projecao.js";
 import { calcularDeclaracao, compararRegimes, detectarOportunidadePPR, detectarOportunidadeMaisValias, detectarSugestoesPagamento } from "../engine/calculo-irs.js";
 import { obterTabelaFiscal } from "../data/legislacao-2026.js";
@@ -32,7 +34,6 @@ function formatarMoeda(v) {
 }
 
 // Contagem crescente do selo, de 0 até ao valor final, em ~600ms com
-// aceleração "ease-out" cúbica (13/10/2026, mockups "premium design"
 // aprovados pelo utilizador) — nunca repete, nunca faz loop: uma só chamada de
 // requestAnimationFrame que para sozinha ao chegar a t=1. Respeita
 // prefers-reduced-motion: salta direto para o valor final sem animação.
@@ -111,7 +112,6 @@ export async function renderVentana14({ container, anoFiscal }) {
     return;
   }
 
-  // taxasRetencaoCategoriaB (04/09/2026): só existe para projetar a
   // retenção estimada dos meses de Categoria B ainda sem documento real —
   // ver engine/projecao.js. Se o ano fiscal não tiver este bloco (ex.:
   // legislação de um ano futuro ainda não atualizada), fica undefined e
@@ -120,7 +120,6 @@ export async function renderVentana14({ container, anoFiscal }) {
   const tabelaFiscal = obterTabelaFiscal(anoFiscal);
   const regime = household?.regimeTributacao ?? "individual";
 
-  // modoCalculo (21/09/2026, pedido do utilizador: "como sé que es la mejor
   // proyección si yo no participo, no puedo editarla ni validarla"): até
   // aqui a simulação incluía SEMPRE a projeção dos meses em falta, sem
   // forma de a desligar nem de ver o que ela assume. Agora o utilizador
@@ -181,7 +180,6 @@ export async function renderVentana14({ container, anoFiscal }) {
 
     // pagamentosPorConta: adiantamentos de IRS já feitos durante o ano
     // (comuns em Categoria B/recibos verdes) — campo em falta até à
-    // auditoria de 03/09/2026, confirmado como linha própria (23) numa
     // documento de referência anonimizado, subtraído junto com as retenções na
     // fonte (linha 24) para chegar ao resultado final (linha 25).
     const inputBase = {
@@ -200,18 +198,44 @@ export async function renderVentana14({ container, anoFiscal }) {
     let comparacao = null;
     let oportunidades = [];
 
+    let oportunidadesPorRegime = null;
     if ((regime === "comparar_ambos" || regime === "separada") && pessoas.length === 2) {
+      const atribuidoA = String(household?.atribuicaoSeparadaId ?? pessoas[0].id) === String(pessoas[0].id);
       // ascendentesAtribuidos segue a MESMA simplificação já existente para
       // dependentesAtribuidos: tudo atribuído a A por omissão, B fica sem
       // nenhum — atribuição por pessoa ainda não modelada nesta ventana em
-      // modo comparação (04/09/2026, mesmo padrão pré-existente).
       comparacao = compararRegimes(
         inputBase,
-        { rubricas: rubricasPorPessoa[0].rubricas, dependentesAtribuidos: dependentes, pessoa: pessoas[0], ascendentesAtribuidos: ascendentes },
-        { rubricas: rubricasPorPessoa[1].rubricas, dependentesAtribuidos: [], pessoa: pessoas[1], ascendentesAtribuidos: [] },
+        { rubricas: rubricasPorPessoa[0].rubricas, dependentesAtribuidos: atribuidoA ? dependentes : [], pessoa: pessoas[0], ascendentesAtribuidos: atribuidoA ? ascendentes : [] },
+        { rubricas: rubricasPorPessoa[1].rubricas, dependentesAtribuidos: atribuidoA ? [] : dependentes, pessoa: pessoas[1], ascendentesAtribuidos: atribuidoA ? [] : ascendentes },
         dependentes,
         ascendentes
       );
+      // Oportunidades também em comparação (antes desapareciam no regime
+      // recomendado): conjunta como um todo; separada por titular.
+      const inputConjunta = { ...inputBase, regime: "conjunta", rubricasPorPessoa: rubricasPorPessoa.map((x) => x.rubricas), dependentes, pessoas, ascendentes };
+      const oportunidadesSeparada = pessoas.flatMap((pessoa, i) => {
+        const inputSep = {
+          ...inputBase, regime: "separada",
+          rubricasPorPessoa: [rubricasPorPessoa[i].rubricas],
+          dependentes: (i === 0) === atribuidoA ? dependentes : [],
+          pessoas: [pessoa],
+          ascendentes: (i === 0) === atribuidoA ? ascendentes : [],
+        };
+        const declaracaoSep = i === 0 ? comparacao.separada.A : comparacao.separada.B;
+        return [
+          detectarOportunidadePPR(inputSep, declaracaoSep),
+          // Mais-valias do agregado só se avaliam uma vez (1.º titular) para não duplicar a poupança.
+          i === 0 ? detectarOportunidadeMaisValias(inputSep, declaracaoSep) : null,
+        ].filter(Boolean).map((op) => ({ ...op, titularNome: op.titularNome ?? pessoa.nome, regimeOportunidade: "separada" }));
+      });
+      oportunidadesPorRegime = {
+        conjunta: [
+          detectarOportunidadePPR(inputConjunta, comparacao.conjunta),
+          detectarOportunidadeMaisValias(inputConjunta, comparacao.conjunta),
+        ].filter(Boolean).map((op) => ({ ...op, regimeOportunidade: "conjunta" })),
+        separada: oportunidadesSeparada,
+      };
     } else {
       const inputResultadoUnico = {
         ...inputBase,
@@ -233,42 +257,39 @@ export async function renderVentana14({ container, anoFiscal }) {
       ].filter(Boolean);
     }
 
-    return { resultadoUnico, comparacao, oportunidades, percentagemMediaReal, rubricasPorPessoa };
+    return { resultadoUnico, comparacao, oportunidades, oportunidadesPorRegime, percentagemMediaReal, rubricasPorPessoa };
   }
 
-  let { resultadoUnico, comparacao, oportunidades, percentagemMediaReal, rubricasPorPessoa } = calcular();
+  let { resultadoUnico, comparacao, oportunidades, oportunidadesPorRegime, percentagemMediaReal, rubricasPorPessoa } = calcular();
 
   // Regime que o utilizador está a explorar no ecrã de comparação
-  // (conjunta vs. separada) — NOVO (21/09/2026, pedido do utilizador): até aqui
-  // o selo, o desglose e os PDFs seguiam sempre `comparacao.maisVantajoso`
+  // o selo, o detalheCalculo e os PDFs seguiam sempre `comparacao.maisVantajoso`
   // (o regime objetivamente melhor), sem forma de ver os números do outro
   // regime lado a lado. Agora os dois cartões são clicáveis: tocar num
   // deles "seleciona-o" (anel azul, distinto do selo dourado "Mais
   // vantajoso", que continua a indicar qual é objetivamente melhor) e
-  // tudo o resto do ecrã — selo, desglose, PDFs — passa a refletir o
+  // tudo o resto do ecrã — selo, detalheCalculo, PDFs — passa a refletir o
   // regime selecionado, não necessariamente o mais vantajoso. Começa
   // sempre no mais vantajoso, tal como o comportamento anterior.
   let regimeSelecionado = comparacao ? (regime === "separada" ? "separada" : comparacao.maisVantajoso) : null;
-  // Preserva se o desglose estava aberto ao trocar de regime, para o
+  // Preserva se o detalheCalculo estava aberto ao trocar de regime, para o
   // utilizador não ter de o reabrir a cada clique — só reinicia (fechado)
   // na primeira renderização.
-  let desgloseAberto = false;
-  // Painel "Ver detalhe mês a mês" (21/09/2026, ver comentário junto a
-  // `modoCalculo` acima) — igual ao desglose, preserva-se aberto entre
+  let detalheCalculoAberto = false;
+  // `modoCalculo` acima) — igual ao detalheCalculo, preserva-se aberto entre
   // re-renderizações (troca de modo, edição de um ajuste) para o
   // utilizador não perder o sítio onde estava a rever/corrigir.
   let detalheAberto = false;
-  // Guarda da animação de contagem do selo (13/10/2026, mockups "premium
   // design" aprovados pelo utilizador) — vive FORA de render() (uma só vez por
   // navegação para esta ventana, não recriada a cada chamada de render())
   // precisamente para sobreviver a re-renderizações do mesmo valor:
-  // render() recria o DOM inteiro (toggle-desglose, toggle-detalhe,
+  // render() recria o DOM inteiro (toggle-detalheCalculo, toggle-detalhe,
   // trocar de regime...) mas isso não deve reiniciar a contagem se o
   // valor do resultado não mudou — só um valor novo (ex.: ajuste manual
   // gravado, modoCalculo trocado) deve voltar a animar.
   let valorSeloAnimado;
 
-  let estado = { resultadoUnico, comparacao, oportunidades, percentagemMediaReal, household, pessoas, dependentes, deducoesColeta, ajustes, rubricasPorPessoa };
+  let estado = { resultadoUnico, comparacao, oportunidades, oportunidadesPorRegime, percentagemMediaReal, household, pessoas, dependentes, deducoesColeta, ajustes, rubricasPorPessoa };
 
   // Reexecuta calcular() do zero — chamado sempre que modoCalculo muda ou
   // um ajuste manual é gravado/removido no painel de detalhe — e volta a
@@ -291,23 +312,25 @@ export async function renderVentana14({ container, anoFiscal }) {
   render(estado);
 
   function render(estado) {
-    const { resultadoUnico, comparacao, oportunidades } = estado;
+    const { resultadoUnico, comparacao } = estado;
+    const oportunidades = comparacao
+      ? (estado.oportunidadesPorRegime?.[regimeSelecionado] ?? [])
+      : estado.oportunidades;
     const resultadoParaSelo = comparacao
       ? regimeSelecionado === "conjunta"
         ? comparacao.conjunta.resultado
         : melhorSeparado(comparacao.separada)
       : resultadoUnico.resultado;
 
-    // Desglose (toggle "ver cálculo completo" + os dois PDFs) tem de
+    // DetalheCalculo (toggle "ver cálculo completo" + os dois PDFs) tem de
     // corresponder SEMPRE ao mesmo regime mostrado no selo — bug corrigido
-    // em 21/09/2026, reportado pelo utilizador ("subi recibos e a simulação
-    // continua igual"): em modo comparação, o desglose (e ambos os PDFs)
+    // continua igual"): em modo comparação, o detalheCalculo (e ambos os PDFs)
     // mostravam sempre `comparacao.conjunta`, um valor DIFERENTE do selo.
     // Agora segue `regimeSelecionado` (ver comentário acima): se
-    // "separada" está selecionada, o desglose mostra as DUAS declarações
+    // "separada" está selecionada, o detalheCalculo mostra as DUAS declarações
     // separadas (A e B), cada uma etiquetada com o nome do titular —
     // nunca a conjunta.
-    const declaracoesParaDesglose = comparacao
+    const declaracoesParaDetalheCalculo = comparacao
       ? regimeSelecionado === "conjunta"
         ? [{ titulo: null, declaracao: comparacao.conjunta }]
         : [
@@ -316,11 +339,9 @@ export async function renderVentana14({ container, anoFiscal }) {
           ]
       : [{ titulo: null, declaracao: resultadoUnico }];
 
-    // Painel "Sugestões para pagar menos" (03/09/2026) — independente do
     // modo resultadoUnico/comparação, ao contrário de "oportunidades"
     // acima: só precisa do tipo do resultado final, do household e das
     // deduções já registadas, todos já disponíveis aqui.
-    // mesesRestantes (04/09/2026): quantos meses do ano fiscal ainda NÃO
     // têm documento real — percentagemMediaReal já traz essa fração
     // (engine/projecao.js). Um ano totalmente carregado (ex.: simulação
     // retrospetiva de um ano fiscal já fechado) dá 0 meses restantes, e
@@ -339,71 +360,87 @@ export async function renderVentana14({ container, anoFiscal }) {
         ? `${pt.ventana14.confiancaSomenteRealPrefixo} ${Math.round(percentagemMediaReal * 100)}% ${pt.ventana14.confiancaSomenteRealSufixo}`
         : `${pt.ventana14.confiancaPrefixo} ${Math.round(percentagemMediaReal * 100)}% ${pt.ventana14.confiancaSufixo}`;
 
+    const avisosSimulacao = [...new Set(declaracoesParaDetalheCalculo.flatMap(({ declaracao }) => declaracao.avisos ?? []))];
+    const temDocsEManual = documentos.length > 0 && temRendimentoManual;
+    const coberturaCompleta = percentagemMediaReal >= 0.999 && modoCalculo !== "somenteReal";
+    const valorArredondado = Math.round(resultadoParaSelo.valor / 10) * 10;
+    const regimeRotulo = comparacao
+      ? (regimeSelecionado === "conjunta" ? "Declaração conjunta" : "Declarações separadas")
+      : (regime === "conjunta" ? "Declaração conjunta" : "Declaração individual");
+    const dataHoje = new Intl.DateTimeFormat("pt-PT", { dateStyle: "medium" }).format(new Date());
+
     container.innerHTML = `
-      <h2>${pt.ventana14.titulo}</h2>
+      <h2>${pt.ventana14.titulo} · ${escapeHtml(anoFiscal)}</h2>
 
       <p class="section-title" style="margin-top:0">${pt.ventana14.modoCalculoTitulo}</p>
-      <div class="modo-calculo-toggle" role="tablist">
+      <div class="modo-calculo-toggle" role="group" aria-label="${escapeHtml(pt.ventana14.modoCalculoTitulo)}">
         <button type="button" class="modo-calculo-toggle__btn" data-action="modo-calculo" data-modo="projetado" aria-pressed="${modoCalculo === "projetado"}">${pt.ventana14.modoCalculoProjetado}</button>
         <button type="button" class="modo-calculo-toggle__btn" data-action="modo-calculo" data-modo="somenteReal" aria-pressed="${modoCalculo === "somenteReal"}">${pt.ventana14.modoCalculoSomenteReal}</button>
       </div>
       <p class="field-hint">${modoCalculo === "somenteReal" ? pt.ventana14.modoCalculoAjudaSomenteReal : pt.ventana14.modoCalculoAjudaProjetado}</p>
 
-      <div class="resultado-selo" data-tipo="${resultadoParaSelo.tipo}" style="margin-top:var(--space-4)">
+      <div class="resultado-selo" data-tipo="${escapeHtml(resultadoParaSelo.tipo)}" style="margin-top:var(--space-4)">
         <div class="resultado-selo__label">${resultadoParaSelo.tipo === "a_devolver" ? pt.ventana14.aDevolver : resultadoParaSelo.tipo === "sem_cobranca_minimo" ? pt.ventana14.semCobrancaMinimo : resultadoParaSelo.tipo === "sem_reembolso_minimo" ? pt.ventana14.semReembolsoMinimo : resultadoParaSelo.tipo === "sem_valor" ? pt.ventana14.semValor : pt.ventana14.aPagar}</div>
-        ${resultadoParaSelo.explicacao ? `<div class="resultado-selo__confianca">${resultadoParaSelo.explicacao}</div>` : ""}
-        <div class="resultado-selo__valor num">${formatarMoeda(resultadoParaSelo.valor)}</div>
-        <div class="resultado-selo__confianca">${confiancaTexto}</div>
+        <div class="resultado-selo__confianca">Ano fiscal ${escapeHtml(anoFiscal)} · ${escapeHtml(regimeRotulo)} · ${modoCalculo === "somenteReal" ? "só dados reais" : "com projeção"} · calculado a ${escapeHtml(dataHoje)}</div>
+        ${resultadoParaSelo.explicacao ? `<div class="resultado-selo__confianca">${escapeHtml(resultadoParaSelo.explicacao)}</div>` : ""}
+        <div class="resultado-selo__valor num">${formatarMoeda(coberturaCompleta ? resultadoParaSelo.valor : valorArredondado)}</div>
+        <div class="resultado-selo__confianca">${coberturaCompleta
+          ? confiancaTexto
+          : `Cerca de ${formatarMoeda(valorArredondado)} com os dados atuais (valor calculado: ${formatarMoeda(resultadoParaSelo.valor)}). ${confiancaTexto} A estimativa aperta à medida que carregar os meses em falta e completar deduções.`}</div>
       </div>
 
-      ${comparacao ? renderComparacao(comparacao, regimeSelecionado) : ""}
+      ${temDocsEManual ? `<div class="aviso-confirmacao" role="alert" style="margin-top:var(--space-3)"><strong>Possível duplicação:</strong> há documentos carregados e rendimento anual manual. Se o manual for dos mesmos rendimentos, apague-o em Deduções — caso contrário o ano fica contado duas vezes. <button type="button" class="btn btn-ghost" data-action="ir-deducoes">Rever em Deduções</button></div>` : ""}
+      ${avisosSimulacao.length ? `<div class="card" style="margin-top:var(--space-3)" role="note"><h3 class="section-title" style="margin-top:0">${pt.ventana14.avisosTitulo}</h3><ul class="field-hint">${avisosSimulacao.map((a) => `<li>${escapeHtml(a)}</li>`).join("")}</ul></div>` : ""}
+
+      ${comparacao ? renderComparacao(comparacao, regimeSelecionado, estado.pessoas, estado.household, estado.dependentes, estado.ascendentes ?? ascendentes) : ""}
 
       ${sugestoesPagamento.length > 0 ? renderSugestoesPagamento(sugestoesPagamento) : ""}
 
       ${oportunidades.length > 0 ? renderOportunidades(oportunidades) : ""}
 
       <div class="acoes-simulacao" style="margin-top:var(--space-5)">
-        <button class="btn btn-secondary" data-action="toggle-desglose">${pt.ventana14.verCalculoCompleto}</button>
+        <button class="btn btn-secondary" data-action="toggle-detalheCalculo">${pt.ventana14.verCalculoCompleto}</button>
         <button class="btn btn-secondary" data-action="toggle-detalhe">${detalheAberto ? pt.ventana14.fecharDetalheProjecao : pt.ventana14.verDetalheProjecao}</button>
         <span class="acoes-simulacao__separador"></span>
         <button class="btn btn-ghost" data-action="pdf-pessoal">${pt.ventana14.exportarPessoal}</button>
         <button class="btn btn-ghost" data-action="pdf-contabilista">${pt.ventana14.exportarContabilista}</button>
       </div>
-      <div class="simulacao-layout" data-desglose-aberto="${desgloseAberto}">${desgloseAberto ? renderDesglose(declaracoesParaDesglose) : ""}</div>
+      <div class="simulacao-layout" data-desglose-aberto="${detalheCalculoAberto}">${detalheCalculoAberto ? renderDetalheCalculo(declaracoesParaDetalheCalculo) : ""}</div>
       <div class="detalhe-projecao-wrap" style="margin-top:var(--space-3)">${detalheAberto ? renderDetalheProjecaoWrap(estado) : ""}</div>
 
       <div class="card" style="margin-top:var(--space-4)">
         <p class="section-title">${pt.ventana14.ambitoTitulo}</p>
         <p class="field-hint">${pt.ventana14.ambitoCorpo}</p>
-        ${[...new Set(declaracoesParaDesglose.flatMap(({ declaracao }) => declaracao.avisos ?? []))].length ? `<p class="section-title" style="margin-top:var(--space-3)">${pt.ventana14.avisosTitulo}</p><ul class="field-hint">${[...new Set(declaracoesParaDesglose.flatMap(({ declaracao }) => declaracao.avisos ?? []))].map((a) => `<li>${escapeHtml(a)}</li>`).join("")}</ul>` : ""}
+
       </div>
       <p class="disclaimer">${pt.ventana14.disclaimer}</p>
     `;
 
-    // Contagem crescente do selo (13/10/2026) — só anima quando o valor
     // mudou desde a última renderização desta mesma navegação (ver
     // comentário junto a `valorSeloAnimado` acima); numa re-renderização
-    // com o mesmo valor (toggle-desglose, toggle-detalhe...) só escreve o
+    // com o mesmo valor (toggle-detalheCalculo, toggle-detalhe...) só escreve o
     // valor final diretamente, sem voltar a contar.
     const seloValorEl = container.querySelector(".resultado-selo__valor");
     if (seloValorEl) {
-      if (valorSeloAnimado !== resultadoParaSelo.valor) {
-        valorSeloAnimado = resultadoParaSelo.valor;
-        animarContagemSelo(seloValorEl, resultadoParaSelo.valor);
+      const valorMostrado = coberturaCompleta ? resultadoParaSelo.valor : valorArredondado;
+      if (coberturaCompleta && valorSeloAnimado !== valorMostrado) {
+        valorSeloAnimado = valorMostrado;
+        animarContagemSelo(seloValorEl, valorMostrado);
       } else {
-        seloValorEl.innerHTML = formatarMoeda(resultadoParaSelo.valor);
+        valorSeloAnimado = valorMostrado;
+        seloValorEl.innerHTML = formatarMoeda(valorMostrado);
       }
     }
 
     const layout = container.querySelector(".simulacao-layout");
-    container.querySelector('[data-action="toggle-desglose"]').textContent = desgloseAberto
+    container.querySelector('[data-action="toggle-detalheCalculo"]').textContent = detalheCalculoAberto
       ? pt.ventana14.fecharCalculoCompleto
       : pt.ventana14.verCalculoCompleto;
-    container.querySelector('[data-action="toggle-desglose"]').addEventListener("click", () => {
-      desgloseAberto = layout.dataset.desgloseAberto !== "true";
-      layout.dataset.desgloseAberto = String(desgloseAberto);
-      layout.innerHTML = desgloseAberto ? renderDesglose(declaracoesParaDesglose) : "";
-      container.querySelector('[data-action="toggle-desglose"]').textContent = desgloseAberto
+    container.querySelector('[data-action="toggle-detalheCalculo"]').addEventListener("click", () => {
+      detalheCalculoAberto = layout.dataset.desgloseAberto !== "true";
+      layout.dataset.desgloseAberto = String(detalheCalculoAberto);
+      layout.innerHTML = detalheCalculoAberto ? renderDetalheCalculo(declaracoesParaDetalheCalculo) : "";
+      container.querySelector('[data-action="toggle-detalheCalculo"]').textContent = detalheCalculoAberto
         ? pt.ventana14.fecharCalculoCompleto
         : pt.ventana14.verCalculoCompleto;
     });
@@ -430,8 +467,19 @@ export async function renderVentana14({ container, anoFiscal }) {
 
     // Cartões de comparação clicáveis — trocar de regime explorado (ver
     // comentário junto a `regimeSelecionado` acima). Reexecuta render()
-    // por completo para que selo, desglose (se estava aberto) e PDFs
+    // por completo para que selo, detalheCalculo (se estava aberto) e PDFs
     // fiquem todos consistentes com o novo regime selecionado.
+    container.querySelector('[data-action="atribuicao-separada"]')?.addEventListener("change", async (e) => {
+      try {
+        await saveHousehold({ atribuicaoSeparadaId: e.target.value });
+        estado.household = { ...estado.household, atribuicaoSeparadaId: e.target.value };
+        household.atribuicaoSeparadaId = e.target.value;
+        await recalcular();
+      } catch (err) {
+        console.error("[Antecipa] Erro ao guardar atribuição:", err);
+        mostrarToast("Não foi possível guardar a atribuição.");
+      }
+    });
     if (comparacao) {
       container.querySelectorAll("[data-action='selecionar-regime']").forEach((el) => {
         el.addEventListener("click", () => {
@@ -446,7 +494,6 @@ export async function renderVentana14({ container, anoFiscal }) {
     // Exportação em PDF é async (o cabeçalho carrega o badge da marca) —
     // envolvida em try/catch com alerta ao utilizador em caso de falha,
     // para não repetir o padrão de "falha assíncrona silenciosa" já
-    // corrigido noutro sítio da app (confirmacao.js, 03/09/2026).
     container.querySelector('[data-action="pdf-pessoal"]').addEventListener("click", async (e) => {
       const botao = e.currentTarget;
       botao.disabled = true;
@@ -456,12 +503,12 @@ export async function renderVentana14({ container, anoFiscal }) {
           percentagemMediaReal,
           household: estado.household,
           pessoas: estado.pessoas,
-          declaracoes: declaracoesParaDesglose,
+          declaracoes: declaracoesParaDetalheCalculo,
           anoFiscal,
         });
       } catch (err) {
         console.error("Falha ao exportar PDF pessoal:", err);
-        alert("Não foi possível gerar o PDF. Tente novamente.");
+        mostrarToast("Não foi possível gerar o PDF. Tente novamente.");
       } finally {
         botao.disabled = false;
       }
@@ -471,7 +518,7 @@ export async function renderVentana14({ container, anoFiscal }) {
       botao.disabled = true;
       try {
         await exportarPdfContabilista({
-          declaracoes: declaracoesParaDesglose,
+          declaracoes: declaracoesParaDetalheCalculo,
           documentos: [], // ver export/pdf-export.js — versão contabilista lê diretamente da BD
           anoFiscal,
           household: estado.household,
@@ -479,7 +526,7 @@ export async function renderVentana14({ container, anoFiscal }) {
         });
       } catch (err) {
         console.error("Falha ao exportar PDF contabilista:", err);
-        alert("Não foi possível gerar o PDF. Tente novamente.");
+        mostrarToast("Não foi possível gerar o PDF. Tente novamente.");
       } finally {
         botao.disabled = false;
       }
@@ -496,12 +543,11 @@ export async function renderVentana14({ container, anoFiscal }) {
     });
   }
 
-  // Liga os inputs editáveis do painel "Ver detalhe mês a mês" (21/09/2026)
   // — cada input representa um componente projetado (vencimento bruto ou
   // Categoria B) de um mês/pessoa. Gravar cria/atualiza um ajusteManual
   // (storage/db.js) e "Repor estimativa automática" apaga-o; os dois casos
   // acabam em recalcular(), que volta a correr projetarAno() com os
-  // ajustes atualizados e re-renderiza tudo — selo, comparação, desglose e
+  // ajustes atualizados e re-renderiza tudo — selo, comparação, detalheCalculo e
   // este mesmo painel incluídos. Nested dentro de renderVentana14 (não é
   // uma função de topo, como renderDetalheProjecaoWrap) precisamente para
   // ter acesso direto a `anoFiscal` e `recalcular` por closure.
@@ -511,7 +557,6 @@ export async function renderVentana14({ container, anoFiscal }) {
       input.addEventListener("change", async () => {
         const { pessoaId, componente } = input.dataset;
         const mes = Number(input.dataset.mes);
-        // CORRIGIDO 21/09/2026 (relatado pelo utilizador: "al eliminar los valores
         // de los recibos verdes, el total no se mueve"): apagar o campo por
         // completo (para dizer "este mês não vou ter recibo verde nenhum")
         // dava um input.value === "" → parseFloat("") = NaN →
@@ -520,9 +565,10 @@ export async function renderVentana14({ container, anoFiscal }) {
         // campo vazio passa agora a valer 0 explicitamente (gravado como
         // ajuste manual, tal como qualquer outro valor) — só um número
         // negativo ou algo não numérico continua a ser ignorado.
-        const textoValor = input.value.trim();
-        const valor = textoValor === "" ? 0 : parseFloat(textoValor);
-        if (!Number.isFinite(valor) || valor < 0) return;
+        const parsed = parseValorPt(input.value);
+        if (!parsed.ok) { mostrarErroCampo(input, parsed.erro); return; }
+        limparErroCampo(input);
+        const valor = parsed.valor ?? 0;
         // Reutiliza o id do ajuste já existente para este mês/componente,
         // se houver — sem isto, db.put (keyPath "id", autoIncrement) criava
         // um registo NOVO a cada edição em vez de atualizar o mesmo, e
@@ -558,7 +604,6 @@ function iconeSimulacaoVazia() {
 
 function melhorSeparado(separada) {
   const valor = Math.abs(separada.total);
-  // BUG corrigido (03/09/2026, relatado pelo utilizador): esta condição estava
   // invertida. `separada.total` segue a convenção "sinal" definida em
   // engine/calculo-irs.js:compararRegimes — sinal(r) = +valor quando
   // a_devolver, -valor quando a_pagar — logo total POSITIVO significa
@@ -571,16 +616,19 @@ function melhorSeparado(separada) {
   return { tipo: separada.total >= 0 ? "a_devolver" : "a_pagar", valor };
 }
 
-// `regimeSelecionado` (21/09/2026, pedido do utilizador): os cartões passam a
 // ser botões clicáveis — tocar num deles muda qual regime o resto do ecrã
-// (selo, desglose, PDFs) mostra. O anel de seleção (data-selecionado) é
+// (selo, detalheCalculo, PDFs) mostra. O anel de seleção (data-selecionado) é
 // visualmente distinto do selo "Mais vantajoso" (data-vantajoso, que nunca
 // muda com o clique — indica sempre qual É objetivamente melhor); por
 // omissão os dois coincidem, porque `regimeSelecionado` começa sempre no
 // mais vantajoso.
-function renderComparacao(comparacao, regimeSelecionado) {
+function renderComparacao(comparacao, regimeSelecionado, pessoas = [], household = null, dependentes = [], ascendentes = []) {
   const totalA = comparacao.separada.A.resultado;
   const totalB = comparacao.separada.B.resultado;
+  const nomeA = pessoas[0]?.nome || "1.º titular";
+  const nomeB = pessoas[1]?.nome || "2.º titular";
+  const atribuidoId = String(household?.atribuicaoSeparadaId ?? pessoas[0]?.id ?? "");
+  const rotuloResultado = (r) => r.tipo === "a_devolver" ? "a devolver" : r.tipo === "a_pagar" ? "a pagar" : "sem valor";
   return `
     <div class="comparacao-grid">
       <button type="button" class="comparacao-card" data-action="selecionar-regime" data-regime="conjunta" data-vantajoso="${comparacao.maisVantajoso === "conjunta"}" data-selecionado="${regimeSelecionado === "conjunta"}" aria-pressed="${regimeSelecionado === "conjunta"}">
@@ -602,15 +650,22 @@ function renderComparacao(comparacao, regimeSelecionado) {
           </span>
         </div>
         <p class="num" style="font-size:1.4rem;margin-top:var(--space-2)">${formatarMoeda(Math.abs(comparacao.separada.total))} <span class="muted" style="font-size:.85rem">${comparacao.separada.total >= 0 ? "a devolver" : "a pagar"} (A+B)</span></p>
-        <p class="muted" style="font-size:.82rem">A: ${formatarMoeda(totalA.valor)} ${totalA.tipo === "a_devolver" ? "↩" : "↪"} · B: ${formatarMoeda(totalB.valor)} ${totalB.tipo === "a_devolver" ? "↩" : "↪"}</p>
+        <p class="muted" style="font-size:.82rem">${escapeHtml(nomeA)}: ${formatarMoeda(totalA.valor)} ${escapeHtml(rotuloResultado(totalA))} · ${escapeHtml(nomeB)}: ${formatarMoeda(totalB.valor)} ${escapeHtml(rotuloResultado(totalB))}</p>
       </button>
     </div>
     <p class="field-hint" style="margin-top:var(--space-2)">${pt.ventana14.escolherComparacaoDica}</p>
     <p class="muted" style="margin-top:var(--space-3)">${pt.ventana14.diferenca}: <strong class="num">${formatarMoeda(comparacao.diferenca)}</strong></p>
+    ${(dependentes.length || ascendentes.length) ? `
+    <div class="field" style="margin-top:var(--space-3)">
+      <label for="atribuicao-separada">Em declarações separadas, dependentes e ascendentes contam para</label>
+      <select id="atribuicao-separada" data-action="atribuicao-separada">
+        ${pessoas.map((p) => `<option value="${escapeHtml(p.id)}" ${String(p.id) === atribuidoId ? "selected" : ""}>${escapeHtml(p.nome || p.id)}</option>`).join("")}
+      </select>
+      <p class="field-hint">Pressuposto da comparação separada — altere aqui se a atribuição real for outra.</p>
+    </div>` : ""}
   `;
 }
 
-// Painel "Sugestões para pagar menos" — pedido do utilizador (03/09/2026),
 // só aparece quando o resultado final é "a pagar". Reaproveita o mesmo
 // esqueleto visual do painel "Oportunidades" logo abaixo (.oportunidade-item),
 // mas com o seu próprio aviso — a maioria destas sugestões não tem um
@@ -618,7 +673,6 @@ function renderComparacao(comparacao, regimeSelecionado) {
 // engine/calculo-irs.js:detectarSugestoesPagamento sobre porquê).
 function renderSugestoesPagamento(sugestoes) {
   const RENDERERS = {
-    // 04/09/2026: quando o motor conseguiu calcular um valor mensal
     // sugerido (ver detectarSugestoesPagamento/mesesRestantes), usa-se a
     // variante de texto com o valor preenchido em vez da genérica.
     retencaoSuperior: (s) =>
@@ -652,7 +706,6 @@ function renderSugestoesPagamento(sugestoes) {
 
 // chaveCorpo aceita a chave de i18n habitual (string) OU, quando o corpo
 // já foi montado com um valor calculado em runtime (ex.: valor mensal
-// sugerido de retenção, 04/09/2026), um objeto { texto } com o texto já
 // pronto — evita ter de inventar uma chave de i18n só para um texto que
 // nunca é estático.
 function renderSugestaoSimples(chaveTitulo, chaveCorpo, botao) {
@@ -666,8 +719,6 @@ function renderSugestaoSimples(chaveTitulo, chaveCorpo, botao) {
   `;
 }
 
-// Painel "Oportunidades de poupança fiscal" — pedido do utilizador
-// (02/09/2026): mostrar, junto ao resultado da simulação, benefícios
 // fiscais que o sujeito passivo ainda não está a aproveitar. Recebe a
 // lista já filtrada (sem nulos) devolvida por cada detectarOportunidade*
 // do motor — um `.oportunidade-item` por entrada, na ordem em que vêm.
@@ -684,7 +735,6 @@ function renderOportunidades(oportunidades) {
 
 function renderOportunidadePPR(oportunidade) {
   // Já tem PPR registado (>0) → título/corpo dizem "tem margem", não "ainda
-  // não tem" — ver comentário em data/i18n.js sobre este bug (03/09/2026).
   const temPprRegistado = (oportunidade.pprAtual || 0) > 0;
   const titulo = temPprRegistado ? pt.ventana14.oportunidadePprTituloComPpr : pt.ventana14.oportunidadePprTitulo;
   const corpo = temPprRegistado ? pt.ventana14.oportunidadePprCorpoComPpr : pt.ventana14.oportunidadePprCorpo;
@@ -692,7 +742,7 @@ function renderOportunidadePPR(oportunidade) {
     <div class="oportunidade-item">
       <p class="oportunidade-item__titulo">${titulo}</p>
       <p class="field-hint">
-        ${oportunidade.titularNome ? `${oportunidade.titularNome}: ` : ""}${temPprRegistado ? `Já entregou ${formatarMoeda(oportunidade.pprAtual)}. ` : ""}${corpo}
+        ${oportunidade.titularNome ? `${escapeHtml(oportunidade.titularNome)}: ` : ""}${temPprRegistado ? `Já entregou ${formatarMoeda(oportunidade.pprAtual)}. ` : ""}${corpo}
         <strong class="num">${formatarMoeda(oportunidade.entregaNecessaria)}</strong>
         ${pt.ventana14.oportunidadePprLigacao}
         <strong class="num">${formatarMoeda(oportunidade.poupancaEstimada)}</strong>.
@@ -725,7 +775,6 @@ const ORDEM_LINHAS = [1, 2, 3, 4, 5, 6, "6A", 7, 8, 9, 10, 11];
 // Linhas cujo valor não é uma cifra monetária (quociente é um rácio).
 const LINHAS_NAO_MONETARIAS = new Set([5]);
 
-// Detalhe por categoria da linha 8 (22/09/2026, pedido do utilizador: replicar
 // as barras de "dedução correspondente" do Portal das Finanças/e-Fatura,
 // desta vez com os valores DEFINITIVOS — ao contrário da pré-visualização
 // em ui/ventana-deducoes.js, aqui já corre depois de calcularDeclaracao,
@@ -760,7 +809,7 @@ function renderDetalheLinha8(linha) {
       return `
         <div class="dedu-barra" style="margin-top:var(--space-3)">
           <div class="dedu-barra__linha">
-            <span>${label}</span>
+            <span>${escapeHtml(label)}</span>
             <strong class="num">${formatarMoeda(valor)}</strong>
           </div>
           ${
@@ -778,7 +827,7 @@ function renderDetalheLinha8(linha) {
       ({ chave, label }) => `
         <div class="desglose-linha" style="padding-left:var(--space-4)">
           <span></span>
-          <span>${label}</span>
+          <span>${escapeHtml(label)}</span>
           <span class="desglose-linha__valor num">${formatarMoeda(linha[chave])}</span>
         </div>`
     )
@@ -794,11 +843,10 @@ function renderDetalheLinha8(linha) {
 
 // Aceita uma lista de { titulo, declaracao } — normalmente 1 elemento
 // (individual/conjunta), ou 2 quando o regime "separada" é o mais
-// vantajoso (ver nota em render(), 21/09/2026) e é preciso mostrar as
 // declarações de cada titular em vez de uma conjunta que não corresponde
 // ao valor do selo. O título de cada secção só aparece quando há mais do
 // que uma declaração — no caso normal (1 só), mantém o visual de sempre.
-function renderDesglose(declaracoes) {
+function renderDetalheCalculo(declaracoes) {
   return declaracoes
     .map(({ titulo, declaracao }) => {
       const linhas = declaracao.linhas;
@@ -813,15 +861,15 @@ function renderDesglose(declaracoes) {
           const valorFormatado =
             typeof valor === "number"
               ? LINHAS_NAO_MONETARIAS.has(num)
-                ? valor.toFixed(2)
+                ? valor.toLocaleString("pt-PT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
                 : formatarMoeda(valor)
-              : valor;
+               : escapeHtml(valor);
           return `
             <div class="desglose-linha">
               <span class="desglose-linha__num">${num}</span>
               <span>
                 <span class="desglose-linha__desc">${LABELS_LINHA[num] ?? ""}</span><br/>
-                <span class="desglose-linha__legal">${linha.referenciaLegal ?? ""}</span>
+                <span class="desglose-linha__legal">${escapeHtml(linha.referenciaLegal ?? "")}</span>
               </span>
               <span class="desglose-linha__valor num">${valorFormatado}</span>
             </div>
@@ -834,7 +882,6 @@ function renderDesglose(declaracoes) {
 }
 
 // ---------------------------------------------------------------------
-// Painel "Ver detalhe mês a mês" (21/09/2026, pedido do utilizador: "como sé
 // que es la mejor proyección si yo no participo, no puedo editarla ni
 // validarla"). Mostra, para cada pessoa e cada um dos 12 meses do ano
 // fiscal, se é um mês REAL (documento carregado — só leitura, edita-se em
@@ -921,10 +968,8 @@ function renderDetalheMes(pessoaId, mes, temCategoriaB, ajustesDaPessoa) {
   // Mês projetado — até três linhas editáveis (base, subsídio de
   // férias/Natal quando aplicável, e Categoria B).
   // Descrição "Vencimento bruto (projetado)", não "Remuneração base" —
-  // ver engine/projecao.js para o porquê (21/09/2026, pergunta do utilizador).
   const rubricaBase = rubricaPorDescricao(mes.rubricas, /vencimento\s*bruto/i, "A");
   const rubricaSubsidio = rubricaPorDescricao(mes.rubricas, /subs[íi]dio/i, "A");
-  // Subsídio editável (22/09/2026, pedido do utilizador): "hay personas que
   // tienen los subsidios de vacaciones y navidad prorrateados" — nesse
   // caso o valor certo é 0€ (já embutido no vencimento mensal). O
   // componente muda consoante o mês (só existe em agosto/dezembro — ver
@@ -933,7 +978,6 @@ function renderDetalheMes(pessoaId, mes, temCategoriaB, ajustesDaPessoa) {
   const labelSubsidio = mes.mes === 8 ? pt.ventana14.detalheCampoSubsidioFerias : pt.ventana14.detalheCampoSubsidioNatal;
   const rubricaCatB = rubricaPorDescricao(mes.rubricas, /recibo verde/i, "B");
   // Descontos de Categoria A projetados (IRS/SS/Sindicato/ADSE) — NOVO
-  // (21/09/2026, reportado pelo utilizador: "continuo sin saber si estimas las
   // diferentes rúbricas... y las incluyes en el cálculo"). São sempre
   // automáticos (taxa efetiva média sobre o bruto, ver engine/projecao.js)
   // — não editáveis individualmente aqui, só informativos, para o
@@ -945,9 +989,10 @@ function renderDetalheMes(pessoaId, mes, temCategoriaB, ajustesDaPessoa) {
   return `
     <div class="detalhe-mes-row">
       <div class="detalhe-mes-row__cabecalho">
-        <span class="detalhe-mes-row__mes">${nomeMes}</span>
+        <span class="detalhe-mes-row__mes">${escapeHtml(nomeMes)}</span>
         <span class="tag" data-origem="${algumEditado ? "projetado_ajustado" : "projetado"}">${algumEditado ? pt.ventana14.detalheMesTagProjetadoEditado : pt.ventana14.detalheMesTagProjetado}</span>
       </div>
+      ${mes.origemDetalhe ? `<p class="field-hint">${escapeHtml(mes.origemDetalhe)}</p>` : ""}
       ${renderCampoEditavel({
         label: pt.ventana14.detalheCampoBase,
         pessoaId,
@@ -1005,22 +1050,23 @@ function renderCampoEditavel({ label, pessoaId, mes, componente, rubrica, ajuste
     // Sem rubrica (ex.: Categoria B ainda sem nenhum recibo carregado, logo
     // sem média nenhuma para projetar) — sem valor para editar.
     return semValorTexto
-      ? `<div class="detalhe-campo"><span class="detalhe-campo__label">${label}</span><span class="field-hint" style="margin:0">${semValorTexto}</span></div>`
+      ? `<div class="detalhe-campo"><span class="detalhe-campo__label">${escapeHtml(label)}</span><span class="field-hint" style="margin:0">${semValorTexto}</span></div>`
       : "";
   }
   const ajuste = ajusteExistente(ajustesDaPessoa, pessoaId, mes, componente);
+  const idCampo = `detalhe-${String(pessoaId).replace(/[^a-zA-Z0-9_-]/g, "")}-${mes}-${componente}`;
   return `
     <div class="detalhe-campo">
-      <span class="detalhe-campo__label">${label}</span>
+      <label class="detalhe-campo__label" for="${escapeHtml(idCampo)}">${escapeHtml(label)} (€)</label>
       <input
-        type="number" step="0.01" min="0" inputmode="decimal"
-        value="${rubrica.valorComRedu.toFixed(2)}"
+        type="text" inputmode="decimal" autocomplete="off" id="${escapeHtml(idCampo)}"
+        value="${escapeHtml(formatarValorInput(rubrica.valorComRedu))}"
         data-editor-componente
-        data-pessoa-id="${pessoaId}"
-        data-mes="${mes}"
-        data-componente="${componente}"
+        data-pessoa-id="${escapeHtml(pessoaId)}"
+        data-mes="${escapeHtml(mes)}"
+        data-componente="${escapeHtml(componente)}"
       />
-      ${ajuste ? `<button type="button" class="detalhe-campo__repor" data-repor-ajuste="${ajuste.id}">${pt.ventana14.detalheReporAutomatico}</button>` : ""}
+      ${ajuste ? `<button type="button" class="detalhe-campo__repor" data-repor-ajuste="${escapeHtml(ajuste.id)}">${pt.ventana14.detalheReporAutomatico}</button>` : ""}
     </div>
   `;
 }
