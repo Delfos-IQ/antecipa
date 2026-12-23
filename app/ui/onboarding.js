@@ -58,19 +58,20 @@ export function criarOnboarding({ container, onConcluido }) {
     switch (estado.passo) {
       case 0:
         // Marca maior que em qualquer outro ecrã (150px) — este é o único
-        // sítio onde ela é mesmo protagonista, a pedido do Dani.
+        // sítio onde ela é mesmo protagonista, a pedido do utilizador.
         return `
           <div class="onboarding__welcome">
             ${simboloSVG({ size: 150 })}
             <h1>${pt.onboarding.boasVindas.titulo}</h1>
             <p class="tagline">${pt.onboarding.boasVindas.tagline}</p>
             <p class="onboarding__promessa">${pt.onboarding.boasVindas.promessa}</p>
+            <p class="field-hint">${pt.ventana14.ambitoCorpo}</p>
             <button class="btn btn-primary" data-action="seguinte">${pt.onboarding.boasVindas.cta}</button>
           </div>`;
 
       case 1:
         // O aviso legal vem primeiro, com o mesmo destaque visual (mesma
-        // caixa escura) do aviso de privacidade — pedido do Dani para não
+        // caixa escura) do aviso de privacidade — pedido do utilizador para não
         // ficar como um texto secundário. O banner amarelo global
         // (legal-banner, sempre visível no resto da app) é escondido só
         // durante o onboarding para não duplicar esta mensagem — ver
@@ -169,8 +170,9 @@ export function criarOnboarding({ container, onConcluido }) {
 
   function renderQuociente() {
     const q = quocienteEstimado({
-      regime: estado.situacao === "casal" && estado.regimeTributacao !== "separada" ? "conjunta" : "individual",
+      regime: estado.situacao === "casal" ? (estado.regimeTributacao === "separada" ? "separada" : "conjunta") : "individual",
       numDependentes: estado.numDependentesEstimado,
+      monoparental: estado.situacao !== "casal" && estado.numDependentesEstimado >= 1,
     });
     return `
       <div class="field" style="margin-top:var(--space-4)">

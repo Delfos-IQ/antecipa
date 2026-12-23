@@ -25,7 +25,7 @@ function formatarMoeda(v) {
 // Versão em texto simples (sem o <span class="moeda">) de formatarMoeda,
 // para usar em atributos (data-valor, lido por CSS via content:attr() no
 // tooltip dos gráficos de barras — 13/10/2026, mockups "premium design"
-// aprovados pelo Dani) onde HTML dentro do valor não é interpretado.
+// aprovados pelo utilizador) onde HTML dentro do valor não é interpretado.
 function formatarMoedaTexto(v) {
   return new Intl.NumberFormat("pt-PT", { style: "currency", currency: "EUR" }).format(v ?? 0);
 }
@@ -124,7 +124,7 @@ export async function renderVentana13({ container, anoFiscal }) {
   const household = await getHousehold();
   const deducoesColeta = await getDeducoesColeta(anoFiscal, "household");
   const tabela = obterTabelaFiscal(anoFiscal);
-  const plafonds = calcularPlafonds(deducoesColeta, tabela, household?.regimeTributacao);
+  const plafonds = calcularPlafonds(deducoesColeta, tabela, household?.regimeTributacao === "comparar_ambos" ? "conjunta" : household?.regimeTributacao);
   const temAlgumaDeducao = plafonds.some((p) => p.usado > 0);
 
   let irsRetido = 0;

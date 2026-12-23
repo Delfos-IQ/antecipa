@@ -33,7 +33,7 @@ function formatarMoeda(v) {
 
 // Contagem crescente do selo, de 0 até ao valor final, em ~600ms com
 // aceleração "ease-out" cúbica (13/10/2026, mockups "premium design"
-// aprovados pelo Dani) — nunca repete, nunca faz loop: uma só chamada de
+// aprovados pelo utilizador) — nunca repete, nunca faz loop: uma só chamada de
 // requestAnimationFrame que para sozinha ao chegar a t=1. Respeita
 // prefers-reduced-motion: salta direto para o valor final sem animação.
 // Reaproveita formatarMoeda (mesmo utilitário de formatação do resto da
@@ -88,7 +88,10 @@ export async function renderVentana14({ container, anoFiscal }) {
   let ajustes = await getAjustesManuais(anoFiscal);
   const deducoesColeta = await getDeducoesColeta(anoFiscal, "household");
 
-  if (documentos.length === 0 && ajustes.length === 0) {
+  const temRendimentoManual = Object.values(deducoesColeta.rendimentoManualPorPessoa || {}).some(
+    (m) => (m?.categoriaA || 0) > 0 || (m?.categoriaB || 0) > 0
+  );
+  if (documentos.length === 0 && ajustes.length === 0 && !temRendimentoManual) {
     container.innerHTML = `
       <h2>${pt.ventana14.titulo}</h2>
       <div class="empty-state-card">
@@ -96,6 +99,10 @@ export async function renderVentana14({ container, anoFiscal }) {
         <h3>${pt.ventana14.vazioTitulo}</h3>
         <p>${pt.ventana14.vazioCorpo}</p>
         <button class="btn btn-primary" data-action="ir-mensal">${pt.ventana14.vazioCta}</button>
+      </div>
+      <div class="card" style="margin-top:var(--space-4)">
+        <p class="section-title">${pt.ventana14.ambitoTitulo}</p>
+        <p class="field-hint">${pt.ventana14.ambitoCorpo}</p>
       </div>
     `;
     container.querySelector('[data-action="ir-mensal"]')?.addEventListener("click", () => {
@@ -113,7 +120,7 @@ export async function renderVentana14({ container, anoFiscal }) {
   const tabelaFiscal = obterTabelaFiscal(anoFiscal);
   const regime = household?.regimeTributacao ?? "individual";
 
-  // modoCalculo (21/09/2026, pedido do Dani: "como sé que es la mejor
+  // modoCalculo (21/09/2026, pedido do utilizador: "como sé que es la mejor
   // proyección si yo no participo, no puedo editarla ni validarla"): até
   // aqui a simulação incluía SEMPRE a projeção dos meses em falta, sem
   // forma de a desligar nem de ver o que ela assume. Agora o utilizador
@@ -140,9 +147,15 @@ export async function renderVentana14({ container, anoFiscal }) {
         taxasRetencaoCategoriaB: tabelaFiscal.taxasRetencaoCategoriaB,
       });
       const mesesConsiderados = modoCalculo === "somenteReal" ? mesAMes.filter((m) => m.origem === "real") : mesAMes;
+      const manual = deducoesColeta.rendimentoManualPorPessoa?.[p.id] || {};
+      const rubricasManuais = [
+        ...((manual.categoriaA || 0) > 0 ? [{ categoria: "A", tipo: "abono", descricao: "Rendimento anual manual (Categoria A)", valorComRedu: manual.categoriaA }] : []),
+        ...((manual.categoriaB || 0) > 0 ? [{ categoria: "B", tipo: "abono", descricao: "Rendimento anual manual (Categoria B)", valorComRedu: manual.categoriaB }] : []),
+        ...((manual.retencoes || 0) > 0 ? [{ categoria: "A", tipo: "desconto", descricao: "Retenções anuais manuais", categoriaIRS: true, valorComRedu: manual.retencoes }] : []),
+      ];
       rubricasPorPessoa.push({
         pessoaId: p.id,
-        rubricas: achatarRubricasDoAno(mesesConsiderados),
+        rubricas: [...achatarRubricasDoAno(mesesConsiderados), ...rubricasManuais],
         percentagemMesesReais,
         // Sempre o ano completo (real + projetado), independentemente do
         // modoCalculo — é o que alimenta o painel de detalhe mês a mês,
@@ -169,20 +182,25 @@ export async function renderVentana14({ container, anoFiscal }) {
     // pagamentosPorConta: adiantamentos de IRS já feitos durante o ano
     // (comuns em Categoria B/recibos verdes) — campo em falta até à
     // auditoria de 03/09/2026, confirmado como linha própria (23) numa
-    // Demonstração de Liquidação real, subtraído junto com as retenções na
+    // documento de referência anonimizado, subtraído junto com as retenções na
     // fonte (linha 24) para chegar ao resultado final (linha 25).
     const inputBase = {
       anoFiscal,
       deducoesColeta: deducoesColetaComAdse,
       pagamentosPorConta: deducoesColeta.pagamentosPorConta || 0,
       percentagemMesesReais: percentagemMediaReal,
+      situacaoAgregado: household?.situacao,
+      participacaoMunicipal:
+        deducoesColeta.participacaoMunicipalPercentagem === undefined || deducoesColeta.participacaoMunicipalPercentagem === null || deducoesColeta.participacaoMunicipalPercentagem === ""
+          ? undefined
+          : Number(deducoesColeta.participacaoMunicipalPercentagem) / 100,
     };
 
     let resultadoUnico = null;
     let comparacao = null;
     let oportunidades = [];
 
-    if (regime === "comparar_ambos" && pessoas.length === 2) {
+    if ((regime === "comparar_ambos" || regime === "separada") && pessoas.length === 2) {
       // ascendentesAtribuidos segue a MESMA simplificação já existente para
       // dependentesAtribuidos: tudo atribuído a A por omissão, B fica sem
       // nenhum — atribuição por pessoa ainda não modelada nesta ventana em
@@ -221,7 +239,7 @@ export async function renderVentana14({ container, anoFiscal }) {
   let { resultadoUnico, comparacao, oportunidades, percentagemMediaReal, rubricasPorPessoa } = calcular();
 
   // Regime que o utilizador está a explorar no ecrã de comparação
-  // (conjunta vs. separada) — NOVO (21/09/2026, pedido do Dani): até aqui
+  // (conjunta vs. separada) — NOVO (21/09/2026, pedido do utilizador): até aqui
   // o selo, o desglose e os PDFs seguiam sempre `comparacao.maisVantajoso`
   // (o regime objetivamente melhor), sem forma de ver os números do outro
   // regime lado a lado. Agora os dois cartões são clicáveis: tocar num
@@ -230,7 +248,7 @@ export async function renderVentana14({ container, anoFiscal }) {
   // tudo o resto do ecrã — selo, desglose, PDFs — passa a refletir o
   // regime selecionado, não necessariamente o mais vantajoso. Começa
   // sempre no mais vantajoso, tal como o comportamento anterior.
-  let regimeSelecionado = comparacao?.maisVantajoso ?? null;
+  let regimeSelecionado = comparacao ? (regime === "separada" ? "separada" : comparacao.maisVantajoso) : null;
   // Preserva se o desglose estava aberto ao trocar de regime, para o
   // utilizador não ter de o reabrir a cada clique — só reinicia (fechado)
   // na primeira renderização.
@@ -241,7 +259,7 @@ export async function renderVentana14({ container, anoFiscal }) {
   // utilizador não perder o sítio onde estava a rever/corrigir.
   let detalheAberto = false;
   // Guarda da animação de contagem do selo (13/10/2026, mockups "premium
-  // design" aprovados pelo Dani) — vive FORA de render() (uma só vez por
+  // design" aprovados pelo utilizador) — vive FORA de render() (uma só vez por
   // navegação para esta ventana, não recriada a cada chamada de render())
   // precisamente para sobreviver a re-renderizações do mesmo valor:
   // render() recria o DOM inteiro (toggle-desglose, toggle-detalhe,
@@ -282,7 +300,7 @@ export async function renderVentana14({ container, anoFiscal }) {
 
     // Desglose (toggle "ver cálculo completo" + os dois PDFs) tem de
     // corresponder SEMPRE ao mesmo regime mostrado no selo — bug corrigido
-    // em 21/09/2026, reportado pelo Dani ("subi recibos e a simulação
+    // em 21/09/2026, reportado pelo utilizador ("subi recibos e a simulação
     // continua igual"): em modo comparação, o desglose (e ambos os PDFs)
     // mostravam sempre `comparacao.conjunta`, um valor DIFERENTE do selo.
     // Agora segue `regimeSelecionado` (ver comentário acima): se
@@ -332,7 +350,8 @@ export async function renderVentana14({ container, anoFiscal }) {
       <p class="field-hint">${modoCalculo === "somenteReal" ? pt.ventana14.modoCalculoAjudaSomenteReal : pt.ventana14.modoCalculoAjudaProjetado}</p>
 
       <div class="resultado-selo" data-tipo="${resultadoParaSelo.tipo}" style="margin-top:var(--space-4)">
-        <div class="resultado-selo__label">${resultadoParaSelo.tipo === "a_devolver" ? pt.ventana14.aDevolver : pt.ventana14.aPagar}</div>
+        <div class="resultado-selo__label">${resultadoParaSelo.tipo === "a_devolver" ? pt.ventana14.aDevolver : resultadoParaSelo.tipo === "sem_cobranca_minimo" ? pt.ventana14.semCobrancaMinimo : resultadoParaSelo.tipo === "sem_reembolso_minimo" ? pt.ventana14.semReembolsoMinimo : resultadoParaSelo.tipo === "sem_valor" ? pt.ventana14.semValor : pt.ventana14.aPagar}</div>
+        ${resultadoParaSelo.explicacao ? `<div class="resultado-selo__confianca">${resultadoParaSelo.explicacao}</div>` : ""}
         <div class="resultado-selo__valor num">${formatarMoeda(resultadoParaSelo.valor)}</div>
         <div class="resultado-selo__confianca">${confiancaTexto}</div>
       </div>
@@ -353,6 +372,11 @@ export async function renderVentana14({ container, anoFiscal }) {
       <div class="simulacao-layout" data-desglose-aberto="${desgloseAberto}">${desgloseAberto ? renderDesglose(declaracoesParaDesglose) : ""}</div>
       <div class="detalhe-projecao-wrap" style="margin-top:var(--space-3)">${detalheAberto ? renderDetalheProjecaoWrap(estado) : ""}</div>
 
+      <div class="card" style="margin-top:var(--space-4)">
+        <p class="section-title">${pt.ventana14.ambitoTitulo}</p>
+        <p class="field-hint">${pt.ventana14.ambitoCorpo}</p>
+        ${[...new Set(declaracoesParaDesglose.flatMap(({ declaracao }) => declaracao.avisos ?? []))].length ? `<p class="section-title" style="margin-top:var(--space-3)">${pt.ventana14.avisosTitulo}</p><ul class="field-hint">${[...new Set(declaracoesParaDesglose.flatMap(({ declaracao }) => declaracao.avisos ?? []))].map((a) => `<li>${escapeHtml(a)}</li>`).join("")}</ul>` : ""}
+      </div>
       <p class="disclaimer">${pt.ventana14.disclaimer}</p>
     `;
 
@@ -487,7 +511,7 @@ export async function renderVentana14({ container, anoFiscal }) {
       input.addEventListener("change", async () => {
         const { pessoaId, componente } = input.dataset;
         const mes = Number(input.dataset.mes);
-        // CORRIGIDO 21/09/2026 (relatado pelo Dani: "al eliminar los valores
+        // CORRIGIDO 21/09/2026 (relatado pelo utilizador: "al eliminar los valores
         // de los recibos verdes, el total no se mueve"): apagar o campo por
         // completo (para dizer "este mês não vou ter recibo verde nenhum")
         // dava um input.value === "" → parseFloat("") = NaN →
@@ -534,7 +558,7 @@ function iconeSimulacaoVazia() {
 
 function melhorSeparado(separada) {
   const valor = Math.abs(separada.total);
-  // BUG corrigido (03/09/2026, relatado pelo Dani): esta condição estava
+  // BUG corrigido (03/09/2026, relatado pelo utilizador): esta condição estava
   // invertida. `separada.total` segue a convenção "sinal" definida em
   // engine/calculo-irs.js:compararRegimes — sinal(r) = +valor quando
   // a_devolver, -valor quando a_pagar — logo total POSITIVO significa
@@ -547,7 +571,7 @@ function melhorSeparado(separada) {
   return { tipo: separada.total >= 0 ? "a_devolver" : "a_pagar", valor };
 }
 
-// `regimeSelecionado` (21/09/2026, pedido do Dani): os cartões passam a
+// `regimeSelecionado` (21/09/2026, pedido do utilizador): os cartões passam a
 // ser botões clicáveis — tocar num deles muda qual regime o resto do ecrã
 // (selo, desglose, PDFs) mostra. O anel de seleção (data-selecionado) é
 // visualmente distinto do selo "Mais vantajoso" (data-vantajoso, que nunca
@@ -567,7 +591,7 @@ function renderComparacao(comparacao, regimeSelecionado) {
             ${regimeSelecionado === "conjunta" ? `<span class="comparacao-card__selecionada">✓ ${pt.ventana14.selecionada}</span>` : ""}
           </span>
         </div>
-        <p class="num" style="font-size:1.4rem;margin-top:var(--space-2)">${formatarMoeda(comparacao.conjunta.resultado.valor)} <span class="muted" style="font-size:.85rem">${comparacao.conjunta.resultado.tipo === "a_devolver" ? "a devolver" : "a pagar"}</span></p>
+        <p class="num" style="font-size:1.4rem;margin-top:var(--space-2)">${formatarMoeda(comparacao.conjunta.resultado.valor)} <span class="muted" style="font-size:.85rem">${comparacao.conjunta.resultado.tipo === "a_devolver" ? "a devolver" : comparacao.conjunta.resultado.tipo === "a_pagar" ? "a pagar" : "sem valor"}</span></p>
       </button>
       <button type="button" class="comparacao-card" data-action="selecionar-regime" data-regime="separada" data-vantajoso="${comparacao.maisVantajoso === "separada"}" data-selecionado="${regimeSelecionado === "separada"}" aria-pressed="${regimeSelecionado === "separada"}">
         <div class="comparacao-card__titulo">
@@ -701,7 +725,7 @@ const ORDEM_LINHAS = [1, 2, 3, 4, 5, 6, "6A", 7, 8, 9, 10, 11];
 // Linhas cujo valor não é uma cifra monetária (quociente é um rácio).
 const LINHAS_NAO_MONETARIAS = new Set([5]);
 
-// Detalhe por categoria da linha 8 (22/09/2026, pedido do Dani: replicar
+// Detalhe por categoria da linha 8 (22/09/2026, pedido do utilizador: replicar
 // as barras de "dedução correspondente" do Portal das Finanças/e-Fatura,
 // desta vez com os valores DEFINITIVOS — ao contrário da pré-visualização
 // em ui/ventana-deducoes.js, aqui já corre depois de calcularDeclaracao,
@@ -715,6 +739,8 @@ const CATEGORIAS_COM_TETO_LINHA8 = [
   { chave: "habitacao", label: "Habitação" },
   { chave: "ppr", label: "PPR" },
   { chave: "exigenciaFatura", label: "Exigência de fatura" },
+  { chave: "pensoesAlimentos", label: "Pensões de alimentos" },
+  { chave: "lares", label: "Encargos com lares" },
   { chave: "trabalhoDomestico", label: "Trabalho doméstico" },
   { chave: "donativos", label: "Donativos" },
 ];
@@ -722,7 +748,6 @@ const CATEGORIAS_SEM_TETO_LINHA8 = [
   { chave: "porDependentes", label: "Dependentes" },
   { chave: "porAscendentes", label: "Ascendentes a cargo" },
   { chave: "deficiencia", label: "Deficiência" },
-  { chave: "lares", label: "Encargos com lares" },
   { chave: "duplaTributacao", label: "Dupla tributação internacional" },
 ];
 
@@ -760,7 +785,7 @@ function renderDetalheLinha8(linha) {
     .join("");
 
   const notaLimiteAgregado = linha.limiteAgregadoAplicado
-    ? `<p class="dedu-nota-simulacao">O limite agregado do art.º 78º n.º 7/8 CIRS (saúde + educação + habitação + PPR + exigência de fatura + trabalho doméstico) foi atingido: ${formatarMoeda(linha.limiteAgregado)}.</p>`
+    ? `<p class="dedu-nota-simulacao">O limite global do art.º 78.º n.º 7 CIRS (saúde, educação, habitação, pensões de alimentos, exigência de fatura, lares, benefícios fiscais e trabalho doméstico, por esta ordem) foi atingido: ${formatarMoeda(linha.limiteAgregado)}.</p>`
     : "";
 
   if (!barras && !linhasSemTeto && !notaLimiteAgregado) return "";
@@ -809,7 +834,7 @@ function renderDesglose(declaracoes) {
 }
 
 // ---------------------------------------------------------------------
-// Painel "Ver detalhe mês a mês" (21/09/2026, pedido do Dani: "como sé
+// Painel "Ver detalhe mês a mês" (21/09/2026, pedido do utilizador: "como sé
 // que es la mejor proyección si yo no participo, no puedo editarla ni
 // validarla"). Mostra, para cada pessoa e cada um dos 12 meses do ano
 // fiscal, se é um mês REAL (documento carregado — só leitura, edita-se em
@@ -896,10 +921,10 @@ function renderDetalheMes(pessoaId, mes, temCategoriaB, ajustesDaPessoa) {
   // Mês projetado — até três linhas editáveis (base, subsídio de
   // férias/Natal quando aplicável, e Categoria B).
   // Descrição "Vencimento bruto (projetado)", não "Remuneração base" —
-  // ver engine/projecao.js para o porquê (21/09/2026, pergunta do Dani).
+  // ver engine/projecao.js para o porquê (21/09/2026, pergunta do utilizador).
   const rubricaBase = rubricaPorDescricao(mes.rubricas, /vencimento\s*bruto/i, "A");
   const rubricaSubsidio = rubricaPorDescricao(mes.rubricas, /subs[íi]dio/i, "A");
-  // Subsídio editável (22/09/2026, pedido do Dani): "hay personas que
+  // Subsídio editável (22/09/2026, pedido do utilizador): "hay personas que
   // tienen los subsidios de vacaciones y navidad prorrateados" — nesse
   // caso o valor certo é 0€ (já embutido no vencimento mensal). O
   // componente muda consoante o mês (só existe em agosto/dezembro — ver
@@ -908,7 +933,7 @@ function renderDetalheMes(pessoaId, mes, temCategoriaB, ajustesDaPessoa) {
   const labelSubsidio = mes.mes === 8 ? pt.ventana14.detalheCampoSubsidioFerias : pt.ventana14.detalheCampoSubsidioNatal;
   const rubricaCatB = rubricaPorDescricao(mes.rubricas, /recibo verde/i, "B");
   // Descontos de Categoria A projetados (IRS/SS/Sindicato/ADSE) — NOVO
-  // (21/09/2026, reportado pelo Dani: "continuo sin saber si estimas las
+  // (21/09/2026, reportado pelo utilizador: "continuo sin saber si estimas las
   // diferentes rúbricas... y las incluyes en el cálculo"). São sempre
   // automáticos (taxa efetiva média sobre o bruto, ver engine/projecao.js)
   // — não editáveis individualmente aqui, só informativos, para o

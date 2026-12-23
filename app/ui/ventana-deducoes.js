@@ -2,14 +2,14 @@
 // Ventana "Deduções e rendimentos" — extraída da Perfil (onde vivia como
 // mais um cartão) para uma tab própria, por ser um input fiscal que
 // alimenta diretamente a Simulação, não uma definição de conta. Ver
-// discussão na auditoria de 02/09/2026 (Dani pediu opinião sobre isto).
+// discussão na auditoria de 02/09/2026 (utilizador pediu opinião sobre isto).
 //
-// REDESENHO (20/10/2026, pedido do Dani depois de comparar com o Portal
+// REDESENHO (20/10/2026, pedido do utilizador depois de comparar com o Portal
 // das Finanças/e-Fatura: "me pierdo... había pensado en que tendriamos un
 // desplegable por persona"). Em vez de uma lista plana de campos do
 // agregado, o ecrã passa a ter uma tab por pessoa (titulares +
 // dependentes, tal como cada um tem o seu próprio espaço no e-Fatura real
-// — "yo tengo mi e-factura y vera el suyo... luego los niños el suyo"),
+// — "yo tengo mi e-factura y segundo titular el suyo... luego los niños el suyo"),
 // com cartões por categoria (Despesas Gerais, Saúde, Educação, e PPR só
 // para titulares) + um cartão de Exigência de Fatura com as 4
 // subcategorias, todos por pessoa. Uma secção "Do agregado" reúne as
@@ -19,10 +19,10 @@
 //
 // Os TETOS legais continuam a ser do agregado (não por pessoa) — por
 // isso a barra de progresso de cada categoria soma sempre TODAS as
-// pessoas "por detrás" (pedido do Dani: "luego me imagino que suma por
+// pessoas "por detrás" (pedido do utilizador: "luego me imagino que suma por
 // detras"), independentemente de qual tab está ativa, e fica sempre
 // visível por baixo do cartão (não só ao expandir — pedido explícito do
-// Dani: "la barra de progreso podria estar justo debajo de cada
+// utilizador: "la barra de progreso podria estar justo debajo de cada
 // categoria"). A soma é feita pelo próprio motor (engine/deducoes/*.js,
 // via somaMapa em engine/numero.js), não duplicada aqui.
 import { pt } from "../data/i18n.js";
@@ -45,7 +45,7 @@ const chaveTitular = (p) => `p:${p.id}`;
 const chaveDependente = (d) => `d:${d.id}`;
 
 // Categorias com um valor por pessoa (titulares E dependentes — pedido
-// do Dani: "ellos ni tienen exigencia de factura o otras cosas, pero
+// do utilizador: "ellos ni tienen exigencia de factura o otras cosas, pero
 // igualmente aparece", confirmado com um ecrã real de um dependente no
 // e-Fatura mostrando Despesas Gerais, Saúde, Educação e até Ginásios).
 const CATEGORIAS_PESSOA = [
@@ -63,6 +63,10 @@ const EXIGENCIA_FATURA_SUBCATEGORIAS = [
   { chave: "exigenciaFaturaReparacaoAutomovel", mapa: "exigenciaFaturaReparacaoAutomovelPorPessoa", icone: "reparacaoAutomovel" },
   { chave: "exigenciaFaturaPassesMensais", mapa: "exigenciaFaturaPassesMensaisPorPessoa", icone: "passesMensais" },
   { chave: "exigenciaFaturaOutras", mapa: "exigenciaFaturaOutrasPorPessoa", icone: "outras" },
+  { chave: "exigenciaFaturaImprensa", mapa: "exigenciaFaturaImprensaPorPessoa", icone: "exigenciaFatura" },
+  { chave: "exigenciaFaturaMedicamentosVeterinarios", mapa: "exigenciaFaturaMedicamentosVeterinariosPorPessoa", icone: "saude" },
+  { chave: "exigenciaFaturaDesporto", mapa: "exigenciaFaturaDesportoPorPessoa", icone: "pessoa" },
+  { chave: "exigenciaFaturaCultura", mapa: "exigenciaFaturaCulturaPorPessoa", icone: "educacao" },
 ];
 
 // Categorias que continuam a ser só do agregado — sem "dono" individual
@@ -85,12 +89,12 @@ const GRUPOS_AGREGADO = [
     // em vez de `defsGrupo.titulo`.
     chave: "saudeEducacao",
     tituloChave: "deducoesHabitacaoTitulo",
-    campos: ["habitacao"],
-    barras: [{ apos: "habitacao", categoria: "habitacao", semContextoCompleto: true }],
+    campos: ["rendasHabitacao", "jurosHabitacaoPre2012", "educacaoEstudanteDeslocado", "educacaoRendaEstudanteDeslocado", "educacaoInterior"],
+    barras: [{ apos: "jurosHabitacaoPre2012", categoria: "habitacao", semContextoCompleto: true }],
   },
   {
     chave: "outras",
-    campos: ["donativos", "duplaTributacao", "trabalhoDomestico"],
+    campos: ["donativos", "pensoesAlimentos", "encargosLaresColaterais", "duplaTributacao", "trabalhoDomestico", "participacaoMunicipalPercentagem", "rendimentoLiberatorioNaoEnglobado"],
     barras: [{ apos: "trabalhoDomestico", categoria: "trabalhoDomestico" }],
     notaAposCampo: { donativos: "deducaoDonativosNota" },
   },
@@ -98,7 +102,7 @@ const GRUPOS_AGREGADO = [
   { chave: "pagamentos", campos: ["pagamentosPorConta"] },
 ];
 
-// Ícones "duotone" (20/10/2026, pedido do Dani: "le ponemos imagenes SVG
+// Ícones "duotone" (20/10/2026, pedido do utilizador: "le ponemos imagenes SVG
 // propias de la app y con aspecto premium"). Continua a regra existente
 // de um único acento de marca para todos os ícones (ver BRAND.md §2 e o
 // comentário que isto substitui) — a diferença agora é só de TRAÇADO,
@@ -237,7 +241,7 @@ function renderCartaoCategoriaPessoa(categoria, pessoaAtiva, valores) {
     </div>`;
 }
 
-// Cartão de PPR — só aparece na tab de um titular (decisão do Dani,
+// Cartão de PPR — só aparece na tab de um titular (decisão do utilizador,
 // 20/10/2026: "Fuera de los dependientes"). Mantém a mesma barra por
 // titular já existente (pprDetalhePorPessoa), não a soma do agregado.
 function renderCartaoPPR(pessoaAtiva, valores) {
@@ -256,8 +260,30 @@ function renderCartaoPPR(pessoaAtiva, valores) {
     </div>`;
 }
 
+// Rendimento anual manual (sem documentos) — alternativa mínima à
+// carga de talões/recibos; não duplicar com documentos do mesmo ano.
+function renderCartaoRendimentoManual(pessoaAtiva, valores) {
+  const manual = valores?.rendimentoManualPorPessoa?.[pessoaAtiva.pessoa.id] || {};
+  const campo = (chave, label) => `
+    <label style="display:block">
+      <span style="font-size:0.86rem;font-weight:500">${label}</span>
+      <input type="number" min="0" step="0.01" inputmode="decimal" data-manual-pessoa="${pessoaAtiva.pessoa.id}" data-manual-campo="${chave}"
+        value="${manual[chave] || ""}" placeholder="0,00" style="margin-top:4px" />
+    </label>`;
+  return `
+    <div class="card">
+      <p class="section-title dedu-grupo__titulo">${renderIcone("pagamentos")}Rendimento anual manual (sem documentos)</p>
+      <p class="field-hint" style="margin-bottom:var(--space-3)">Só se não carregar talões/recibos deste titular — caso contrário duplicaria o rendimento. Valores anuais brutos e retenções já feitas.</p>
+      <div class="stack" style="gap:var(--space-3)">
+        ${campo("categoriaA", "Categoria A bruta anual (€)")}
+        ${campo("categoriaB", "Categoria B bruta anual (€)")}
+        ${campo("retencoes", "Retenções na fonte anuais (€)")}
+      </div>
+    </div>`;
+}
+
 // Cartão de Exigência de Fatura — uma subcategoria por linha, todas da
-// pessoa ativa (incluindo dependentes, pedido do Dani com o exemplo real
+// pessoa ativa (incluindo dependentes, pedido do utilizador com o exemplo real
 // de um dependente com Ginásios no e-Fatura). Uma única barra agregada
 // no fim, porque as 4 subcategorias partilham o mesmo teto de 250€.
 function renderCartaoExigenciaFatura(pessoaAtiva, valores) {
@@ -302,6 +328,13 @@ function renderGrupoAgregado(grupo, valores) {
             const valorAtual = valores?.[campo] ?? 0;
             const barra = barraApos[campo];
             const notaChave = notaApos[campo];
+            if (campo === "educacaoEstudanteDeslocado") {
+              return `
+          <label style="display:block">
+            <span style="font-size:0.86rem;font-weight:500"><input type="checkbox" data-deducao-campo-checkbox="${campo}" ${valorAtual ? "checked" : ""} /> ${def.label}</span>
+            <span class="field-hint" style="display:block;margin-top:2px">${def.hint}</span>
+          </label>`;
+            }
             return `
           <label style="display:block">
             <span style="font-size:0.86rem;font-weight:500">${def.label}</span>
@@ -329,7 +362,8 @@ export async function renderVentanaDeducoes({ container, anoFiscal }) {
     const pessoas = await getPessoas();
     const dependentes = await getDependentes();
     const tabela = obterTabelaFiscal(anoAtivo);
-    const regime = household?.regime;
+    const regimeBruto = household?.regimeTributacao ?? household?.regime;
+    const regime = regimeBruto === "comparar_ambos" ? "conjunta" : regimeBruto;
 
     const listaPessoas = construirListaPessoas(pessoas, dependentes);
 
@@ -424,6 +458,7 @@ export async function renderVentanaDeducoes({ container, anoFiscal }) {
       <div class="dedu-cartoes-grid" data-dedu-painel-pessoa>
         ${CATEGORIAS_PESSOA.map((categoria) => renderCartaoCategoriaPessoa(categoria, pessoaAtiva, deducoesColeta)).join("")}
         ${pessoaAtiva.isTitular ? renderCartaoPPR(pessoaAtiva, deducoesColeta) : ""}
+        ${pessoaAtiva.isTitular ? renderCartaoRendimentoManual(pessoaAtiva, deducoesColeta) : ""}
         ${renderCartaoExigenciaFatura(pessoaAtiva, deducoesColeta)}
       </div>`
           : `<p class="field-hint">${pt.perfil.deducoesSemPessoas}</p>`
@@ -454,6 +489,10 @@ export async function renderVentanaDeducoes({ container, anoFiscal }) {
         "exigenciaFaturaReparacaoAutomovelPorPessoa",
         "exigenciaFaturaPassesMensaisPorPessoa",
         "exigenciaFaturaOutrasPorPessoa",
+        "exigenciaFaturaImprensaPorPessoa",
+        "exigenciaFaturaMedicamentosVeterinariosPorPessoa",
+        "exigenciaFaturaDesportoPorPessoa",
+        "exigenciaFaturaCulturaPorPessoa",
         "pprPorPessoa",
       ];
       const valores = { ...deducoesColeta };
@@ -463,6 +502,9 @@ export async function renderVentanaDeducoes({ container, anoFiscal }) {
       container.querySelectorAll("[data-deducao-campo]").forEach((el) => {
         const n = el.value === "" ? 0 : Number(el.value);
         valores[el.dataset.deducaoCampo] = Number.isFinite(n) ? n : 0;
+      });
+      container.querySelectorAll("[data-deducao-campo-checkbox]").forEach((el) => {
+        valores[el.dataset.deducaoCampoCheckbox] = el.checked;
       });
       container.querySelectorAll("[data-deducao-pessoa-mapa]").forEach((el) => {
         const n = el.value === "" ? 0 : Number(el.value);
@@ -480,7 +522,8 @@ export async function renderVentanaDeducoes({ container, anoFiscal }) {
       const valores = lerValoresDoFormulario();
       // Contexto parcial de propósito (sem rubricas/rendimento) — ver o
       // comentário junto a calcularDeducoesAColeta em calculo-irs.js.
-      const resultado = calcularDeducoesAColeta({ deducoesColeta: valores, pessoas, tabela, regime, anoFiscal: anoAtivo });
+      const monoparental = regime !== "conjunta" && regime !== "separada" && household?.situacao !== "casal" && dependentes.length >= 1;
+      const resultado = calcularDeducoesAColeta({ deducoesColeta: valores, pessoas, dependentes, tabela, regime, monoparental, anoFiscal: anoAtivo });
 
       container.querySelectorAll("[data-barra-categoria]").forEach((barraEl) => {
         const categoria = barraEl.dataset.barraCategoria;
@@ -543,6 +586,28 @@ export async function renderVentanaDeducoes({ container, anoFiscal }) {
         const atual = await getDeducoesColeta(anoAtivo, "household");
         const valor = el.value === "" ? 0 : Number(el.value);
         atual.pprPorPessoa = { ...(atual.pprPorPessoa || {}), [el.dataset.deducaoPprPessoa]: Number.isFinite(valor) ? valor : 0 };
+        await saveDeducoesColeta(anoAtivo, "household", atual);
+      });
+    });
+
+    container.querySelectorAll("[data-deducao-campo-checkbox]").forEach((el) => {
+      el.addEventListener("change", async () => {
+        const atual = await getDeducoesColeta(anoAtivo, "household");
+        atual[el.dataset.deducaoCampoCheckbox] = el.checked;
+        await saveDeducoesColeta(anoAtivo, "household", atual);
+        atualizarBarras();
+      });
+    });
+
+    container.querySelectorAll("[data-manual-campo]").forEach((el) => {
+      el.addEventListener("blur", async () => {
+        const atual = await getDeducoesColeta(anoAtivo, "household");
+        const valor = el.value === "" ? 0 : Number(el.value);
+        const pessoaId = el.dataset.manualPessoa;
+        atual.rendimentoManualPorPessoa = {
+          ...(atual.rendimentoManualPorPessoa || {}),
+          [pessoaId]: { ...(atual.rendimentoManualPorPessoa?.[pessoaId] || {}), [el.dataset.manualCampo]: Number.isFinite(valor) ? valor : 0 },
+        };
         await saveDeducoesColeta(anoAtivo, "household", atual);
       });
     });

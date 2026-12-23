@@ -66,7 +66,7 @@ async function renderMesItem({ mes, anoFiscal, pessoas, duasPessoas }) {
     if (docs.length) temAlgum = true;
   }
 
-  // BUG corrigido (03/09/2026, relatado pelo Dani — captura de ecrã com
+  // BUG corrigido (03/09/2026, relatado pelo utilizador — captura de ecrã com
   // todos os meses a mostrar "0,00 €" apesar de terem documentos
   // carregados): `documento` NUNCA guarda um campo `totalLiquido` na BD —
   // esse valor só existe calculado on-the-fly em renderDocCard, a partir
