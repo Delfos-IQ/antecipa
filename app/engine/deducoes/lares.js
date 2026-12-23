@@ -3,23 +3,23 @@
 // do limite global do art.º 78.º n.º 7. Beneficiários: titulares,
 // dependentes, ascendentes e colaterais até ao 3.º grau (campo do
 // agregado `encargosLaresColaterais`).
-import { round2, sum } from "../numero.js";
+import { round2, sum, eur } from "../numero.js";
 
 // Pré-visualização por beneficiário no Perfil (sem teto do agregado).
 export function valorDeducaoLares(encargosLarAnual, limites) {
   const config = limites.lares;
-  if (!config || !encargosLarAnual) return 0;
-  return round2(Math.min(encargosLarAnual * config.percentagem, config.limiteAgregado ?? 403.75));
+  if (!config || eur(encargosLarAnual) <= 0) return 0;
+  return round2(Math.min(eur(encargosLarAnual) * config.percentagem, config.limiteAgregado ?? 403.75));
 }
 
 export function calcularDeducaoLares({ pessoas = [], dependentes = [], ascendentes = [], deducoesColeta = {}, limites, regime }) {
   const config = limites.lares;
   if (!config) return { total: 0, referenciaLegal: "art.º 84.º CIRS" };
   const fator = regime === "separada" ? 0.5 : 1;
-  const encargosTitulares = sum(pessoas, (p) => p?.encargosLarAnual || 0);
-  const encargosDependentes = sum(dependentes, (d) => d?.encargosLarAnual || 0);
-  const encargosAscendentes = sum(ascendentes, (a) => a?.encargosLarAnual || 0);
-  const encargosColaterais = deducoesColeta.encargosLaresColaterais || 0;
+  const encargosTitulares = sum(pessoas, (p) => eur(p?.encargosLarAnual));
+  const encargosDependentes = sum(dependentes, (d) => eur(d?.encargosLarAnual));
+  const encargosAscendentes = sum(ascendentes, (a) => eur(a?.encargosLarAnual));
+  const encargosColaterais = eur(deducoesColeta.encargosLaresColaterais);
   const base = (encargosTitulares + encargosDependentes + encargosAscendentes + encargosColaterais) * fator;
   const teto = (config.limiteAgregado ?? 403.75) * fator;
   const total = round2(Math.min(base * config.percentagem, teto));

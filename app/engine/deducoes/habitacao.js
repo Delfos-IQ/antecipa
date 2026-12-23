@@ -1,4 +1,4 @@
-// Habitação (art.º 78.º-E CIRS), corrigido na auditoria P0: rendas e
+// Habitação (art.º 78.º-E CIRS): rendas e
 // juros de empréstimo (contratos até 31/12/2011) NÃO são cumulativos —
 // aplica-se a maior dedução elegível das duas.
 // Rendas: 15%, teto geral da tabela (900 € em 2026) e teto reforçado
@@ -9,8 +9,8 @@
 // divisor, nunca abaixo do teto geral. PRESSUPOSTO documentado.
 // Juros: 15%, teto 296 €, reforçado 450 € com descida linear entre o
 // limite do 1.º escalão e 30.000 €.
-import { round2 } from "../numero.js";
-const clamp = (v, l) => round2(Math.min(Math.max(v, 0), l));
+import { round2, clampEur, eur } from "../numero.js";
+const clamp = clampEur;
 
 export function tetoRendas(limites, tabela, rendimentoPorDivisor) {
   const cfg = limites.encargosHabitacao;
@@ -39,8 +39,8 @@ export function calcularDeducaoHabitacao({ deducoesColeta, limites, tabela, rend
   const fator = regime === "separada" ? 0.5 : 1;
   // Campo legado `habitacao` (renda ou juros, sem distinguir): tratado
   // como rendas, por ser o caso mais comum — a UI nova separa os dois.
-  const baseRendas = ((deducoesColeta.rendasHabitacao || 0) + (deducoesColeta.habitacao || 0)) * fator;
-  const baseJuros = (deducoesColeta.jurosHabitacaoPre2012 || 0) * fator;
+  const baseRendas = (eur(deducoesColeta.rendasHabitacao) + eur(deducoesColeta.habitacao)) * fator;
+  const baseJuros = eur(deducoesColeta.jurosHabitacaoPre2012) * fator;
   const tRendas = tetoRendas(limites, tabela, rendimentoPorDivisor) * fator;
   const tJuros = tetoJuros(limites, tabela, rendimentoPorDivisor) * fator;
   const dedRendas = clamp(baseRendas * limites.encargosHabitacao.percentagem, tRendas);

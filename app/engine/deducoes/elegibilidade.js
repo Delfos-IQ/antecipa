@@ -1,11 +1,12 @@
 // engine/deducoes/elegibilidade.js
 // Elegibilidade de dependentes/ascendentes para dedução fixa e
-// quociente familiar (auditoria P0, dez/2026). Devolve avisos em
+// quociente familiar. Devolve avisos em
 // português para a UI; nunca inventa elegibilidade em silêncio quando
 // os dados contradizem a lei, mas mantém o comportamento anterior
 // (com aviso) quando falta apenas a data de nascimento.
 
-import { idadeNoAno } from "../idade.js";
+import { idadeNoAno, dataNascimentoValida } from "../idade.js";
+import { eur } from "../numero.js";
 
 export function avaliarDependentes(dependentes = [], anoFiscal, tabela) {
   const limiteRendimento = tabela?.minimoExistencia?.valorAnual ?? 12880;
@@ -14,11 +15,13 @@ export function avaliarDependentes(dependentes = [], anoFiscal, tabela) {
   for (const d of dependentes) {
     const idade = idadeNoAno(d?.dataNascimento, anoFiscal);
     let elegivel = true;
-    if (!d?.dataNascimento || idade === null) {
+    if (!d?.dataNascimento) {
       avisos.push("Dependente sem data de nascimento válida: idade e majorações por idade não verificadas.");
-    } else if (idade < 0) {
+    } else if (!dataNascimentoValida(d.dataNascimento) || idade === null) {
+      // Data impossível ou posterior ao ano fiscal: não inventar idade
+      // nem elegibilidade a partir de um dado contraditório.
       elegivel = false;
-      avisos.push("Dependente com data de nascimento futura: excluído da dedução e do quociente.");
+      avisos.push("Dependente com data de nascimento inválida ou futura: excluído da dedução e do quociente.");
     } else if (idade > 25 && !d.incapazTrabalhar) {
       elegivel = false;
       avisos.push("Dependente com mais de 25 anos a 31 de dezembro: excluído (salvo incapacidade para trabalhar, a assinalar no Perfil).");
@@ -27,7 +30,7 @@ export function avaliarDependentes(dependentes = [], anoFiscal, tabela) {
       elegivel = false;
       avisos.push("Dependente menor emancipado: excluído do agregado para efeitos desta simulação.");
     }
-    if (Number(d?.rendimentoProprioAnual) > limiteRendimento) {
+    if (eur(d?.rendimentoProprioAnual) > limiteRendimento) {
       elegivel = false;
       avisos.push(`Dependente com rendimento próprio anual acima de ${limiteRendimento} €: excluído da dedução e do quociente.`);
     }

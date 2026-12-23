@@ -3,13 +3,13 @@
 // gerais; 100% transportes públicos e assinaturas de imprensa; 35%
 // medicamentos veterinários; 30% desporto/ginásios; 15% setores
 // culturais apenas quando a tabela do ano o prevê (2026).
-import { round2, baseMapaPorRegime } from "../numero.js";
-const clamp = (v, l) => round2(Math.min(Math.max(v, 0), l));
+import { round2, baseMapaPorRegime, clampEur, eur } from "../numero.js";
+const clamp = clampEur;
 export function calcularExigenciaFatura({ deducoesColeta, limites, regime, pessoaPropriaId }) {
   const cfg = limites.exigenciaFatura;
   const fator = regime === "separada" ? 0.5 : 1;
   const baseDe = (campo, mapa) =>
-    (deducoesColeta[campo] || 0) * fator + baseMapaPorRegime(deducoesColeta[mapa], { regime, pessoaPropriaId });
+    eur(deducoesColeta[campo]) * fator + baseMapaPorRegime(deducoesColeta[mapa], { regime, pessoaPropriaId });
   let calculado =
     (baseDe("exigenciaFaturaRestauracao", "exigenciaFaturaRestauracaoPorPessoa")
       + baseDe("exigenciaFaturaReparacaoAutomovel", "exigenciaFaturaReparacaoAutomovelPorPessoa")
@@ -21,7 +21,7 @@ export function calcularExigenciaFatura({ deducoesColeta, limites, regime, pesso
   if (cfg.setoresCulturaisAplicavel) {
     calculado += baseDe("exigenciaFaturaCultura", "exigenciaFaturaCulturaPorPessoa") * (cfg.percentagemSetoresCulturais ?? 0.15);
   }
-  const legado = (deducoesColeta.exigenciaFatura || 0) * fator;
+  const legado = eur(deducoesColeta.exigenciaFatura) * fator;
   const teto = cfg.limite * fator;
   return { valor: clamp(calculado + legado, teto), teto, referenciaLegal: "art.º 78.º-F CIRS" };
 }

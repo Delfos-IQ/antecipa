@@ -1,6 +1,5 @@
 // engine/deducoes/dependentes.js
-// Dedução por dependente (art.º 78.º-A CIRS), corrigida na auditoria
-// P0: 600 € base; 726 € para dependente com idade ≤3 a 31/12 quando é
+// Dedução por dependente (art.º 78.º-A CIRS): 600 € base; 726 € para dependente com idade ≤3 a 31/12 quando é
 // o primeiro na ordenação por idade; 900 € para o segundo e seguintes
 // com idade ≤6. Os suplementos (+126/+300) não são cumulativos e a
 // atribuição ordena por idade crescente, pelo que o resultado não
