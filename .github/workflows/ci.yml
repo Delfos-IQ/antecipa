@@ -1,26 +1,33 @@
 name: CI
 
-# Verificação de sintaxe de todos os módulos JS em cada push/PR — mesmo
-# princípio da suite de Liberdade Fiscal (ver Delfos-IQ/LiberdadeFiscal),
-# reduzido aqui porque o Antecipa v1 ainda não tem suite de testes
-# automatizada (só o sanity check em app/tests/test-engine.mjs).
+# Verificação completa em cada push/PR: sintaxe JS/MJS, hashes do vendor,
+# precache do service worker, versões, ausência de CDN, escaneo de
+# segredos/comentários (scripts/verificar.mjs) e suite de testes.
+# Sem segredos, sem escrita: o token só lê o repositório.
 
 on:
   push:
   pull_request:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  syntax-check:
+  verificar:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "22"
-      - name: Verificar sintaxe de todos os ficheiros .js
-        run: |
-          for f in $(find . -name "*.js" -not -path "./node_modules/*" -not -path "./.git/*"); do
-            node --check "$f" || exit 1
-          done
-      - name: Correr o motor de cálculo (sanity check)
-        run: node app/tests/test-engine.mjs
+      - name: Verificação estrutural (sintaxe, vendor, precache, versões)
+        run: npm run check
+      - name: Suite de testes
+        run: npm test
