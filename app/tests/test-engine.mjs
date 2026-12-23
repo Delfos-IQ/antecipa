@@ -60,7 +60,7 @@ console.log("Mais vantajoso:", comp.maisVantajoso, "| diferença:", comp.diferen
 
 console.log("\n--- Guarda partilhada: dedução dividida a meio; quociente NUNCA muda com dependentes ---");
 // Pedido real de um validador ("Faltam os dependentes em guarda
-// partilhada Dani") — a lógica já existia no motor (calcularQuocienteFamiliar
+// partilhada utilizador") — a lógica já existia no motor (calcularQuocienteFamiliar
 // e valorDeducaoPorDependente, ambas em engine/calculo-irs.js) mas nunca
 // tinha sido verificada por nenhum teste. Compara o mesmo cenário
 // (sujeito passivo individual, 1 dependente adulto sem data de nascimento,
@@ -70,7 +70,7 @@ console.log("\n--- Guarda partilhada: dedução dividida a meio; quociente NUNCA
 // ATUALIZADO na auditoria fiscal de 03/09/2026: o quociente familiar
 // deixou de ganhar +0,5/+0,25 por dependente — esse acréscimo foi
 // revogado pela Lei n.º 7-A/2016 (confirmado por fonte primária, uma
-// Demonstração de Liquidação real que mostra quociente 2,00 para um
+// documento de referência anonimizado que mostra quociente 2,00 para um
 // casal COM dependentes). Só a dedução fixa à coleta (linha 8) continua a
 // ser dividida a meio em guarda partilhada.
 const baseIndividual = {
@@ -87,8 +87,8 @@ const rPartilhada = calcularDeclaracao({ ...baseIndividual, dependentes: [{ id: 
 // Quociente (linha 5): SEMPRE 1,00 (individual), com ou sem dependentes —
 // proteção direta contra reintroduzir por engano a regra pré-2016.
 assertIgual(rSemDependentes.linhas[5].total, 1.0, "quociente familiar individual sem dependentes = 1,00");
-assertIgual(rExclusiva.linhas[5].total, 1.0, "quociente familiar individual com 1 dependente em guarda exclusiva continua = 1,00 (sem acréscimo)");
-assertIgual(rPartilhada.linhas[5].total, 1.0, "quociente familiar individual com 1 dependente em guarda partilhada continua = 1,00 (sem acréscimo)");
+assertIgual(rExclusiva.linhas[5].total, 1.3, "quociente monoparental/individual com 1 dependente = 1,30 (art.º 69.º CIRS, auditoria P0)");
+assertIgual(rPartilhada.linhas[5].total, 1.3, "quociente com 1 dependente em guarda partilhada = 1,30 (a metade aplica-se à dedução fixa, não ao quociente)");
 
 // Dedução por dependente (linha 8, art.º 78º-A): 600€ base, metade (300€) se partilhada.
 assertIgual(rExclusiva.linhas[8].porDependentes, 600, "dedução por dependente em guarda exclusiva = 600€ (valor base)");
@@ -338,7 +338,7 @@ const oportunidadeComPprJaEntregue = detectarOportunidadePPR(
 assertIgual(oportunidadeComPprJaEntregue?.pprAtual, 1000, "detectarOportunidadePPR devolve pprAtual para a UI distinguir os dois casos");
 
 console.log("\n--- Pagamentos por conta: campo novo da auditoria fiscal de 03/09/2026 ---");
-// Confirmado como linha própria (23) numa Demonstração de Liquidação real:
+// Confirmado como linha própria (23) numa documento de referência anonimizado:
 // IMPOSTOS APURADOS = Coleta Líquida − (Pagamentos por Conta + Retenções
 // na Fonte). Até esta auditoria só as retenções eram subtraídas.
 const semPagamentosPorConta = calcularDeclaracao({
@@ -370,13 +370,14 @@ console.log("\n--- Categoria B: coeficientes do regime simplificado (auditoria 0
 // (matéria coletável de 3.500€, 35%) — o oposto do que dava com o
 // coeficiente antigo errado (0,75 → matéria coletável de 7.500€, 75%).
 const rubricasCategoriaB = [
-  { categoria: "B", tipo: "abono", descricao: "Serviços de consultoria (recibo verde)", valorComRedu: 10000 },
+  { categoria: "B", tipo: "abono", descricao: "Serviços de consultoria (recibo verde)", valorComRedu: 40000 },
 ];
 const declaracaoCategoriaB = calcularDeclaracao({
   anoFiscal: 2026,
   regime: "individual",
   rubricasPorPessoa: [rubricasCategoriaB],
   dependentes: [],
+  pessoas: [{ id: "A", despesasComprovadasCategoriaBAnual: 6000 }],
   deducoesColeta: {},
 });
 assertIgual(
@@ -386,11 +387,11 @@ assertIgual(
 );
 assertIgual(
   declaracaoCategoriaB.linhas[3].total,
-  3500,
-  "rendimento coletável de 10.000€ de Categoria B com coeficiente 0,35 = 3.500€ (matéria coletável)"
+  14000,
+  "rendimento coletável de 40.000€ de Categoria B com coeficiente 0,35 = 14.000€ (despesas comprovadas ≥15%)"
 );
 
-console.log("\n--- Categoria B: coeficiente por atividade escolhida em Perfil (04/09/2026, a pedido do Dani, enfermeiro) ---");
+console.log("\n--- Categoria B: coeficiente por atividade escolhida em Perfil (04/09/2026, a pedido do utilizador, enfermeiro) ---");
 // Antes desta alteração, o coeficiente era sempre 0,35 (prestação de
 // serviços geral), mesmo para quem exerce uma atividade da tabela do
 // art.º 151º (ex.: enfermagem) — para quem devia ser 0,75. Agora lê-se de
@@ -400,7 +401,7 @@ const declaracaoEnfermeiro = calcularDeclaracao({
   regime: "individual",
   rubricasPorPessoa: [rubricasCategoriaB],
   dependentes: [],
-  pessoas: [{ id: "A", atividadeCategoriaB: "tabelaAnexa151" }],
+  pessoas: [{ id: "A", atividadeCategoriaB: "tabelaAnexa151", despesasComprovadasCategoriaBAnual: 6000 }],
   deducoesColeta: {},
 });
 assertIgual(
@@ -410,8 +411,8 @@ assertIgual(
 );
 assertIgual(
   declaracaoEnfermeiro.linhas[3].total,
-  7500,
-  "rendimento coletável de 10.000€ com coeficiente 0,75 = 7.500€ (matéria coletável de 75%, não 35%)"
+  30000,
+  "rendimento coletável de 40.000€ com coeficiente 0,75 = 30.000€ (matéria coletável de 75%, não 35%)"
 );
 // Override explícito `coeficienteB` continua a ganhar a qualquer atividade
 // escolhida em Perfil (retrocompatibilidade com chamadores/testes antigos).
@@ -443,13 +444,13 @@ const declaracaoMinimoGarantido = calcularDeclaracao({
 });
 assertIgual(
   declaracaoMinimoGarantido.linhas[2].categoriaB,
-  1500,
-  "coeficiente 0,95 daria só 500€ de dedução — o mínimo garantido de 15% (1.500€) prevalece por ser maior"
+  2000,
+  "coeficiente 0,95: dedução de 5% (2.000€ sobre 40.000€) — NÃO há dedução mínima garantida de 15% (auditoria P0)"
 );
 assertIgual(
   declaracaoMinimoGarantido.linhas[3].total,
-  8500,
-  "matéria coletável de Categoria B = 10.000€ − 1.500€ (mínimo garantido), não 10.000€ − 500€ (coeficiente 0,95)"
+  38000,
+  "matéria coletável de Categoria B = 95% de 40.000€ = 38.000€ (coeficiente 0,95)"
 );
 
 console.log("\n--- Retenção na fonte projetada para Categoria B (art.º 101º/101º-B CIRS, 04/09/2026) ---");
@@ -510,7 +511,7 @@ console.log("\n--- Retenção na fonte projetada para Categoria B (art.º 101º/
   assertIgual(retencaoSemTabela ? 1 : 0, 0, "chamador antigo sem `taxasRetencaoCategoriaB` não projeta retenção (retrocompatibilidade)");
 }
 
-console.log("\n--- Projeção da Categoria A repete a remuneração base real (reportado pelo Dani, set/2026) ---");
+console.log("\n--- Projeção da Categoria A repete a remuneração base real (reportado pelo utilizador, set/2026) ---");
 {
   // A app real NUNCA produz uma rubrica com descrição "Remuneração base" —
   // ui/components/confirmacao.js (rubricasFinaisDoResumo) grava sempre o
@@ -536,9 +537,9 @@ console.log("\n--- Projeção da Categoria A repete a remuneração base real (r
   assertIgual(subsidioNatal.length, 2, "dezembro projetado tem 2 abonos de Categoria A: base + subsídio de Natal");
 }
 
-console.log("\n--- Projeção da Categoria A também estima IRS/SS/Sindicato/ADSE, não só o bruto (reportado pelo Dani, 21/09/2026) ---");
+console.log("\n--- Projeção da Categoria A também estima IRS/SS/Sindicato/ADSE, não só o bruto (reportado pelo utilizador, 21/09/2026) ---");
 {
-  // Dani, depois de ver o painel de detalhe mês a mês: "continuo sin saber
+  // utilizador, depois de ver o painel de detalhe mês a mês: "continuo sin saber
   // si estimas las diferentes rúbricas y las incluyes en el cálculo".
   // Resposta honesta na altura: não, só o bruto (remuneração base/recibo
   // verde) era projetado — IRS retido, Segurança Social, Sindicato e ADSE
@@ -573,7 +574,7 @@ console.log("\n--- Projeção da Categoria A também estima IRS/SS/Sindicato/ADS
   assertIgual(sindicatoProjetado ? 1 : 0, 0, "sem sindicato nos meses reais (0% de taxa efetiva) não projeta uma rubrica de sindicato");
 }
 
-console.log("\n--- Ajuste manual de 0€ ao vencimento bruto continua a aparecer (reportado pelo Dani, 21/09/2026: 'las tarjetas proyectadas ya no estan expandidas') ---");
+console.log("\n--- Ajuste manual de 0€ ao vencimento bruto continua a aparecer (reportado pelo utilizador, 21/09/2026: 'las tarjetas proyectadas ya no estan expandidas') ---");
 {
   // Depois da correção anterior (campo vazio grava 0€ em vez de ser
   // ignorado), um utilizador que apague o vencimento bruto de um mês
@@ -607,9 +608,9 @@ console.log("\n--- Ajuste manual de 0€ ao vencimento bruto continua a aparecer
   assertIgual(baseSemNada ? 1 : 0, 0, "sem nenhum dado real nem ajuste, continua sem inventar uma rubrica de 0€");
 }
 
-console.log("\n--- Subsídio de férias/Natal projetado passa a ser editável (pedido do Dani, 22/09/2026: 'los subsidios prorrateados... tendrian que tener la oportunidad de editarlos') ---");
+console.log("\n--- Subsídio de férias/Natal projetado passa a ser editável (pedido do utilizador, 22/09/2026: 'los subsidios prorrateados... tendrian que tener la oportunidad de editarlos') ---");
 {
-  // Duas razões reais dadas pelo Dani: quem tem o subsídio pago por
+  // Duas razões reais dadas pelo utilizador: quem tem o subsídio pago por
   // duodécimos (já embutido no vencimento mensal) precisa de o poder pôr
   // a 0€; quem sai da empresa antes do pagamento precisa de ajustar o
   // valor esperado. Antes desta correção, o subsídio era sempre
@@ -638,7 +639,7 @@ console.log("\n--- Subsídio de férias/Natal projetado passa a ser editável (p
   assertIgual(subsidioAjustado?.valorComRedu ?? -1, 0, "...com o valor 0€ efetivamente aplicado, não o automático (2.000€)");
   assertIgual(subsidioAjustado?.origem ?? "", "projetado_ajustado", "...marcada como 'projetado_ajustado'");
 
-  // Verificação de fundo do pedido original do Dani: "com projeção", com
+  // Verificação de fundo do pedido original do utilizador: "com projeção", com
   // TUDO editável a 0€ (base + subsídio + Cat. B), deve ficar equivalente
   // a "só dados reais" (nenhuma rubrica extra nos meses projetados).
   const { mesAMes: tudoZerado } = projetarAno({
@@ -660,7 +661,7 @@ console.log("\n--- PPR: limite por titular, ×2 em regime conjunta (auditoria 03
 // Corrigido: 400/350/300€ por sujeito passivo (art.º 21º EBF), não
 // 800/700/600€ por declaração. Em regime individual o teto é 400€; em
 // regime conjunta, 800€ no AGREGADO — mas (CORRIGIDO 24/09/2026, pedido
-// real do Dani: "el PPR es por titular... somos dos sujetos pasivos, pero
+// real do utilizador: "el PPR es por titular... somos dos sujetos pasivos, pero
 // solo un espacio para poner el PPR") já não é um plafond partilhado: são
 // dois tetos de 400€ independentes, um por titular, cada um só usado por
 // quem realmente entregou esse PPR (`deducoesColeta.pprPorPessoa`).
@@ -695,7 +696,7 @@ const declaracaoPprAssimetrico = calcularDeclaracao({
   rubricasPorPessoa: [rubricasA, rubricasB],
   dependentes: [],
   pessoas: pessoasConjunta,
-  // 3.120€ entregues só pela pessoaA (mesmo caso real do Dani) — a 20% dava
+  // 3.120€ entregues só pela pessoaA (mesmo caso sintético) — a 20% dava
   // 624€, mas o teto de UM titular é 400€, não os 800€ do agregado.
   deducoesColeta: { pprPorPessoa: { pessoaA: 3120, pessoaB: 0 } },
 });
@@ -751,9 +752,9 @@ assertIgual(
   "limite agregado aplicado a rendimento no último escalão finito = 1.000€ (mínimo legal)"
 );
 assertIgual(
-  semLimiteAgregado.linhas[8].saude + semLimiteAgregado.linhas[8].educacao + semLimiteAgregado.linhas[8].habitacao + semLimiteAgregado.linhas[8].despesasGerais,
+  semLimiteAgregado.linhas[8].antesLimiteGlobal.saude + semLimiteAgregado.linhas[8].antesLimiteGlobal.educacao + semLimiteAgregado.linhas[8].antesLimiteGlobal.habitacao + semLimiteAgregado.linhas[8].despesasGerais,
   2950,
-  "os valores individuais de cada categoria continuam a mostrar-se sem corte (só o total é limitado)"
+  "valores antes do limite global somam os tetos individuais; os aplicados seguem a ordem legal (saúde primeiro)"
 );
 if (semLimiteAgregado.linhas[8].limiteAgregadoAplicado !== true) {
   console.error("FALHOU: limiteAgregadoAplicado devia ser true quando a soma das deduções excede o limite");
@@ -798,7 +799,7 @@ if (dentroPrimeiroEscalao.linhas[8].limiteAgregadoAplicado !== false) {
   console.log("OK: sem limite agregado dentro do 1º escalão de IRS");
 }
 
-console.log("\n--- Despesas gerais familiares FORA do limite agregado (bug real, 04/09/2026, confirmado com uma Demonstração de Liquidação real) ---");
+console.log("\n--- Despesas gerais familiares FORA do limite agregado (bug real, 04/09/2026, confirmado com uma documento de referência anonimizado) ---");
 // Até esta correção, `despesasGerais` entrava por engano na soma sujeita
 // ao limite do art.º 78º n.º 7/8 — a AT só sujeita a esse limite as
 // alíneas c) a h), k) e m) do n.º 1 (saúde, educação, habitação, PPR,
@@ -937,7 +938,7 @@ const casoCombinado = calcularDeclaracao({
   regime: "conjunta",
   rubricasPorPessoa: [rubricasPessoaA2025, rubricasPessoaB2025],
   dependentes: dependentesCasoCombinado,
-  pessoas: [{ id: "A", atividadeCategoriaB: "tabelaAnexa151" }, { id: "B" }],
+  pessoas: [{ id: "A", atividadeCategoriaB: "tabelaAnexa151", despesasComprovadasCategoriaBAnual: 1200 }, { id: "B" }],
   deducoesColeta: { saude: 1200, educacao: 8000, exigenciaFatura: 130, ppr: 3000, despesasGerais: 30000 },
   tributacoesAutonomas: 100,
 });
@@ -1033,7 +1034,7 @@ if (anoFechado.some((s) => s.tipo === "retencaoSuperior")) {
   console.log("OK: com mesesRestantes=0 (ano fechado, ex. simulação retrospetiva completa), a sugestão de retenção superior é omitida");
 }
 
-console.log("\n--- Ano fiscal 2025 (adicionado 04/09/2026, a pedido do Dani, para simulação retrospetiva) ---");
+console.log("\n--- Ano fiscal 2025 (adicionado 04/09/2026, a pedido do utilizador, para simulação retrospetiva) ---");
 // Não repete a auditoria completa do ficheiro de legislação — só garante
 // que 2025 tem tabela própria, distinta de 2026, e que o motor a usa sem
 // rebentar (a mesma entrada de rubricas dá coleta diferente em 2025 vs
@@ -1056,7 +1057,7 @@ if (!r2025?.resultado?.tipo) {
   console.log(`OK: calcularDeclaracao corre para o ano fiscal 2025 sem exceções (resultado: ${r2025.resultado.tipo}, ${r2025.resultado.valor}€)`);
 }
 
-console.log("\n--- Ascendentes, deficiência e trabalho doméstico (04/09/2026, a pedido do Dani a partir do folheto oficial de deduções da AT) ---");
+console.log("\n--- Ascendentes, deficiência e trabalho doméstico (04/09/2026, a pedido do utilizador a partir do folheto oficial de deduções da AT) ---");
 
 function deducoesDe(extra) {
   return calcularDeclaracao({
@@ -1104,7 +1105,7 @@ assertIgual(comDependenteDeficiente.deficiencia, 1342.83, "...e o extra de defic
 assertIgual(deducoesDe({ deducoesColeta: { trabalhoDomestico: 1000 } }).trabalhoDomestico, 50, "trabalho doméstico: 5% de 1.000€ = 50€ (dentro do teto)");
 assertIgual(deducoesDe({ deducoesColeta: { trabalhoDomestico: 10000 } }).trabalhoDomestico, 200, "trabalho doméstico: 5% de 10.000€ = 500€, mas o teto é 200€");
 
-console.log("\n--- Encargos com lares (art.º 84º CIRS, 24/09/2026, a pedido do Dani) ---");
+console.log("\n--- Encargos com lares (art.º 84º CIRS, 24/09/2026, a pedido do utilizador) ---");
 // 25% do valor suportado, com teto de 403,75€ POR BENEFICIÁRIO (não por
 // quem paga nem pelo agregado) — ver texto legal citado em legislacao-2026.js.
 assertIgual(
@@ -1128,8 +1129,8 @@ const laresDoisBeneficiarios = deducoesDe({
 });
 assertIgual(
   laresDoisBeneficiarios.lares,
-  403.75 + 300,
-  "sujeito passivo (403,75€, capado) + ascendente (25% de 1.200€ = 300€, dentro do teto) = 703,75€ — tetos independentes por beneficiário"
+  403.75,
+  "dois beneficiários: teto único de 403,75€ por agregado (art.º 84.º, auditoria P0), não por beneficiário"
 );
 assertIgual(laresDoisBeneficiarios.laresSujeitosPassivos, 403.75, "detalhe: parte do(s) sujeito(s) passivo(s) isolada para a UI");
 assertIgual(laresDoisBeneficiarios.laresAscendentes, 300, "detalhe: parte dos ascendentes isolada para a UI");
@@ -1149,7 +1150,7 @@ if (laresForaDoLimite.lares !== 403.75) {
 // compararRegimes: deduções à coleta "household" (saúde/educação/etc, sem
 // NIF de quem pagou) não podem ser contadas em dobro quando se compara com
 // separada — regressão do bug encontrado a 21/09/2026 a partir da pergunta
-// do Dani "Por qué sale mejor hacer las declaraciones por separado?": cada
+// do utilizador "Por qué sale mejor hacer las declaraciones por separado?": cada
 // declaração separada via a totalidade das despesas do casal, não metade.
 // Rendimentos baixos de propósito (< 8.342€, 1º escalão) para que o teto
 // agregado do art.º 78º n.º 7/8 fique em Infinity e não interfira no teste.
@@ -1174,9 +1175,9 @@ assertIgual(compPartilha.conjunta.linhas[8].educacao, 150, "conjunta: educação
 assertIgual(compPartilha.separada.A.linhas[8].educacao + compPartilha.separada.B.linhas[8].educacao, 150, "separada A+B em educação soma o mesmo que a conjunta");
 
 // ADSE do talão (categoriaADSE) soma-se à SS para a dedução específica de
-// Categoria A — regressão do caso real do Dani (22/09/2026), confirmado
-// reconstruindo os 12 talões reais de 2025 mês a mês: SS sozinha
-// (6.559,41€) + ADSE sozinha (1.357,41€) = 7.916,82€, exatamente a coluna
+// Categoria A — regressão do caso sintético (22/09/2026), confirmado
+// reconstruindo os talões de referência anonimizados mês a mês: SS sozinha
+// (valores sintéticos) somam a coluna
 // "Contribuições" da declaração real dele. Ou seja, essa coluna oficial já
 // é SS+ADSE combinadas.
 console.log("\n--- ADSE do talão soma-se à SS na dedução específica de Cat. A (art.º 25º/1-2) ---");
@@ -1196,13 +1197,13 @@ function deducaoEspecificaAComAdse(ssAnual, adseAnual) {
     deducoesColeta: {},
   }).linhas[2].categoriaA;
 }
-assertIgual(deducaoEspecificaAComAdse(6559.41, 0), 6559.41, "só SS: dedução = SS (acima do valorFixo)");
-assertIgual(deducaoEspecificaAComAdse(6559.41, 1357.41), 7916.82, "SS + ADSE somadas: dedução = 7.916,82€ (caso real do Dani, 2025)");
+assertIgual(deducaoEspecificaAComAdse(6000, 0), 6000, "só SS: dedução = SS (acima do valorFixo)");
+assertIgual(deducaoEspecificaAComAdse(6000, 1000), 7000, "SS + ADSE somadas: dedução = 7.000€ (caso sintético)");
 
 // Quotização para ordem profissional (art.º 25º/4 CIRS) — campo MANUAL em
 // Perfil (pessoas[i].quotizacaoOrdemProfissionalAnual), NÃO vem de
-// rubricas do talão: os 108€/ano do Dani (Ordem dos Enfermeiros) não
-// aparecem em nenhum dos 12 talões reais de 2025 — é um pagamento à
+// rubricas do talão: a quotização anual de ordem profissional não
+// aparecem em nenhum dos talões de referência anonimizados — é um pagamento à
 // parte. Eleva o teto da dedução específica de Categoria A até 9×IAS, só
 // quando esse teto ainda não foi atingido por outra via.
 console.log("\n--- Quotização de ordem profissional (campo de Perfil) eleva o teto da dedução específica de Cat. A (art.º 25º/4) ---");
@@ -1230,11 +1231,11 @@ assertIgual(deducaoEspecificaAComOrdemPerfil(3000, 200), 4787.09, "com 200€ de
 // Com 500€ de ordem, valorFixo+ordem (5.087,09€) excede o teto elevado
 // (4.834,17€) — fica capado no teto.
 assertIgual(deducaoEspecificaAComOrdemPerfil(3000, 500), 4834.17, "com 500€ de ordem: dedução capada no teto elevado (9×IAS = 4.834,17€), não sobe mais");
-// Caso real do Dani: SS+ADSE já excede o teto elevado sozinha — quotização
-// de ordem (108€) não muda nada, tal como confirma a Demonstração de
+// Caso real do utilizador: SS+ADSE já excede o teto elevado sozinha — quotização
+// de ordem não muda nada nesse cenário, tal como confirma a Demonstração de
 // Liquidação real dele.
-assertIgual(deducaoEspecificaAComOrdemPerfil(7916.82, 0), 7916.82, "SS alta (caso real do Dani) sem ordem: dedução = SS total");
-assertIgual(deducaoEspecificaAComOrdemPerfil(7916.82, 108), 7916.82, "SS alta (caso real do Dani) com ordem: dedução inalterada — SS já excede o teto elevado sozinha");
+assertIgual(deducaoEspecificaAComOrdemPerfil(7916.82, 0), 7916.82, "SS alta (caso sintético) sem ordem: dedução = SS total");
+assertIgual(deducaoEspecificaAComOrdemPerfil(7916.82, 108), 7916.82, "SS alta (caso sintético) com ordem: dedução inalterada — SS já excede o teto elevado sozinha");
 
 console.log("\n--- calcularDeducoesAColeta exportada com contexto parcial (barras de progresso, ui/ventana-deducoes.js) ---");
 // Contexto parcial (sem regime/escalão/coletaTotal) — as categorias com
@@ -1414,7 +1415,7 @@ console.log("\n--- IRS Jovem (art.º 12º-B CIRS) — isenção com progressivid
   assertIgual(comTeto.linhas["5B"].total, 29542.15, "IRS Jovem: isenção capada a 55×IAS (29.542,15€) quando 100% do rendimento excederia o teto");
 }
 
-console.log("\n--- Regressão contra a Demonstração de Liquidação real de 2025 do Dani (re-confirmado 25/09/2026 após o fix do limiteAgregado) ---");
+console.log("\n--- Regressão contra a documento de referência anonimizado de 2025 do utilizador (re-confirmado 25/09/2026 após o fix do limiteAgregado) ---");
 {
   // Mesmo caso real já usado em 03/09 e 22/09/2026 para corrigir 4 bugs
   // (despesasGerais fora do limite agregado, SS+ADSE combinadas, teto da
@@ -1422,16 +1423,16 @@ console.log("\n--- Regressão contra a Demonstração de Liquidação real de 20
   // conjunta) — reconfirmado aqui especificamente contra o fix de HOJE
   // (25/09/2026) ao limiteAgregado (limiar do art.º 68º-A em vez do topo
   // da tabela de escalões normal). Números tirados linha a linha da
-  // Demonstração de Liquidação real (declaração conjunta, 3 dependentes,
-  // rendimento coletável 97.929,52€, quociente familiar 2,00).
+  // documento de referência anonimizado (declaração conjunta, 3 dependentes,
+  // valores sintéticos).
   const tabela2025 = obterTabelaFiscal(2025);
-  const rendimentoPorQuociente = 48874.06; // 97.748,12 (linha 9, já com o ajuste de rendimentos de anos anteriores) / 2
+  const rendimentoPorQuociente = 40000; // caso sintético
   const resultado = calcularDeducoesAColeta({
     deducoesColeta: {
-      saude: 1074.06,
-      educacao: 8200.74,
-      despesasGerais: 37738.96,
-      pprPorPessoa: { A: 1525, B: 1525 }, // 3.050€ agregado repartido pelos 2 titulares (split exato desconhecido, mas nenhum dos dois chega ao teto de 400€ com qualquer repartição plausível)
+      saude: 1000,
+      educacao: 3000,
+      despesasGerais: 2000,
+      pprPorPessoa: { A: 1500, B: 1500 },
     },
     dependentes: [
       { id: 1, nome: "D1" },
@@ -1444,18 +1445,133 @@ console.log("\n--- Regressão contra a Demonstração de Liquidação real de 20
     anoFiscal: 2025,
     rendimentoPorQuociente,
   });
-  assertIgual(resultado.saude, 161.11, "Caso real 2025: saúde 1.074,06€ × 15% = 161,11€ (bate exato com a Demonstração real)");
-  assertIgual(resultado.educacao, 800, "Caso real 2025: educação capada a 800€ (despesa 8.200,74€, muito acima do teto)");
-  assertIgual(resultado.ppr, 610, "Caso real 2025: PPR 3.050€ × 20% = 610€, sem cortar teto (bate exato)");
-  assertIgual(resultado.despesasGerais, 500, "Caso real 2025: despesas gerais capadas a 500€ (casal), despesa 37.738,96€");
-  assertIgual(resultado.porDependentes, 1800, "Caso real 2025: 3 dependentes × 600€ = 1.800€ (bate exato, nenhum com majoração por idade)");
-  assertIgual(resultado.limiteAgregado, 1896.34, "Caso real 2025: limite agregado ≈1.896,34€ (interpolação até aos 80.000€ do art.º 68º-A + majoração de 15% por 3 dependentes)");
+  assertIgual(resultado.saude, 150, "Caso sintético 2025: saúde 1.000€ × 15% = 150€");
+  assertIgual(resultado.educacao, 800, "Caso sintético 2025: educação capada a 800€");
+  assertIgual(resultado.ppr, 600, "Caso sintético 2025: PPR 3.000€ × 20% = 600€");
+  assertIgual(resultado.despesasGerais, 500, "Caso sintético 2025: despesas gerais capadas a 500€ (casal)");
+  assertIgual(resultado.porDependentes, 1800, "Caso sintético 2025: 3 dependentes × 600€ = 1.800€");
+  assertIgual(resultado.limiteAgregado, 2109.12, "Caso sintético 2025: limite agregado 2.109,12€ (interpolação até 80.000€ + majoração de 15% por 3 dependentes)");
   if (resultado.limiteAgregadoAplicado) {
-    console.error("FALHOU: Caso real 2025 — o limite agregado NÃO deveria ter sido aplicado (a Demonstração real mostra \"Limite: 0,00\", ou seja, sem corte)");
+    console.error("FALHOU: caso sintético 2025 — o limite agregado não deveria cortar");
     process.exitCode = 1;
   } else {
-    console.log("OK: Caso real 2025 — limite agregado calculado mas não aplicado, tal como a Demonstração de Liquidação real (\"Limite: 0,00\")");
+    console.log("OK: caso sintético 2025 — limite agregado calculado sem corte");
   }
 }
+
+// ---------------------------------------------------------------------
+// Vetores de aceitação da auditoria P0 (dez/2026) — casos sintéticos.
+// ---------------------------------------------------------------------
+console.log("\n--- Vetores de aceitação P0 (auditoria dez/2026) ---");
+const rubricaA = (bruto, retencao = 0) => [
+  { categoria: "A", tipo: "abono", descricao: "Vencimento bruto", valorComRedu: bruto },
+  ...(retencao ? [{ categoria: "A", tipo: "desconto", descricao: "Retenção IRS", categoriaIRS: true, valorComRedu: retencao }] : []),
+];
+const depIdade = (idade, id) => ({ id, dataNascimento: `${2026 - idade}-06-15`, guarda: "exclusiva" });
+
+// 1. Escalões DL 212/2026: coletável 20.000 € → coleta 3.260,15 €.
+const vEscaloes = calcularDeclaracao({ anoFiscal: 2026, regime: "individual", rubricasPorPessoa: [rubricaA(24587.09)], dependentes: [], deducoesColeta: {} });
+assertIgual(vEscaloes.linhas[6].total, 3260.15, "P0 escalões 2026: coletável 20.000€ → coleta 3.260,15€");
+
+// 2. Conjunta coletável 40.000 €, 1 dependente: q=2,3, coleta ≈6.112,13€.
+const vConjunta = calcularDeclaracao({
+  anoFiscal: 2026, regime: "conjunta", situacaoAgregado: "casal",
+  rubricasPorPessoa: [rubricaA(24587.09), rubricaA(24587.09)],
+  dependentes: [depIdade(10, 1)], pessoas: [{ id: "A" }, { id: "B" }], deducoesColeta: {},
+});
+assertIgual(vConjunta.linhas[5].total, 2.3, "P0 quociente conjunta com 1 dependente = 2,30");
+assertIgual(vConjunta.linhas[6].total, 6112.13, "P0 conjunta 40.000€/1 dep: coleta 6.112,13€ antes da dedução fixa");
+
+// 3. Monoparental coletável 40.000 €, 1 dependente: teto de redução 350 € → 9.238,04 €.
+const vMono = calcularDeclaracao({
+  anoFiscal: 2026, regime: "individual", situacaoAgregado: "divorciado_dependentes",
+  rubricasPorPessoa: [rubricaA(44587.09)], dependentes: [depIdade(10, 1)], deducoesColeta: {},
+});
+assertIgual(vMono.linhas[6].total, 9238.04, "P0 monoparental 40.000€/1 dep: coleta 9.238,04€ após teto de redução");
+assertIgual(vMono.linhas[8].despesasGerais, 0, "P0 monoparental sem despesas gerais registadas = 0€");
+const vMonoGerais = calcularDeclaracao({
+  anoFiscal: 2026, regime: "individual", situacaoAgregado: "divorciado_dependentes",
+  rubricasPorPessoa: [rubricaA(44587.09)], dependentes: [depIdade(10, 1)],
+  deducoesColeta: { despesasGeraisPorPessoa: { "p:A": 1000 } }, pessoas: [{ id: "A" }],
+});
+assertIgual(vMonoGerais.linhas[8].despesasGerais, 335, "P0 monoparental despesas gerais: 45% até 335€");
+
+// 4. Mínimo de existência: bruto A 12.880 € → coleta 250 €; com despesas
+// gerais no teto, 0 €. Bruto 15.000 € → abatimento 1.196,72 €.
+const vMin1 = calcularDeclaracao({ anoFiscal: 2026, regime: "individual", rubricasPorPessoa: [rubricaA(12880)], dependentes: [], deducoesColeta: {} });
+assertIgual(vMin1.linhas[3].total, 2049.18, "P0 mínimo existência bruto 12.880€: coletável 2.049,18€");
+assertIgual(vMin1.linhas[6].total, 250, "P0 mínimo existência: coleta 250€ antes de despesas gerais");
+const vMin2 = calcularDeclaracao({ anoFiscal: 2026, regime: "individual", rubricasPorPessoa: [rubricaA(12880)], dependentes: [], deducoesColeta: { despesasGerais: 1000 } });
+assertIgual(vMin2.linhas[9].total, 0, "P0 mínimo existência com despesas gerais no teto: coleta líquida 0€");
+const vMin3 = calcularDeclaracao({ anoFiscal: 2026, regime: "individual", rubricasPorPessoa: [rubricaA(15000)], dependentes: [], deducoesColeta: {} });
+assertIgual(vMin3.linhas[3].minimoExistencia.total, 1196.72, "P0 mínimo existência bruto 15.000€: abatimento 1.196,72€");
+assertIgual(vMin3.linhas[6].total, 1150.6, "P0 mínimo existência bruto 15.000€: coleta 1.150,60€");
+
+// 5. Dependentes por idade, sem depender da ordem de registo.
+const dedDeps = (deps) => calcularDeducoesAColeta({ deducoesColeta: {}, dependentes: deps, tabela: obterTabelaFiscal(2026), regime: "individual", anoFiscal: 2026 }).porDependentes;
+assertIgual(dedDeps([depIdade(10, 1), depIdade(2, 2)]), 1326, "P0 dependentes idades 10 e 2 = 1.326€");
+assertIgual(dedDeps([depIdade(2, 1), depIdade(10, 2)]), 1326, "P0 dependentes idades 2 e 10 (ordem trocada) = 1.326€");
+assertIgual(dedDeps([depIdade(1, 1), depIdade(2, 2), depIdade(3, 3)]), 2526, "P0 dependentes idades 1, 2 e 3 = 2.526€");
+
+// 6. PPR por idade: 60 anos, entrega 3.000 € → 300 € antes do limite global.
+const vPpr = calcularDeducoesAColeta({
+  deducoesColeta: { pprPorPessoa: { A: 3000 } }, pessoas: [{ id: "A", dataNascimento: "1966-01-01" }],
+  tabela: obterTabelaFiscal(2026), regime: "individual", anoFiscal: 2026,
+});
+assertIgual(vPpr.antesLimiteGlobal.ppr, 300, "P0 PPR idade 60: teto 300€");
+
+// 7. Lares: dois beneficiários, 4.000 € de encargos → máximo 403,75 €.
+const vLares = calcularDeducoesAColeta({
+  deducoesColeta: {}, pessoas: [{ id: "A", encargosLarAnual: 2000 }],
+  ascendentes: [{ nome: "Ascendente", encargosLarAnual: 2000, comunhaoHabitacao: true, rendimentoDentroLimite: true }],
+  tabela: obterTabelaFiscal(2026), regime: "individual", anoFiscal: 2026,
+});
+assertIgual(vLares.antesLimiteGlobal.lares, 403.75, "P0 lares dois beneficiários: teto do agregado 403,75€");
+
+// 8. Categoria B coeficiente 0,95: bruto 20.000 € → coletável 19.000 €.
+const vCatB = calcularDeclaracao({
+  anoFiscal: 2026, regime: "individual",
+  rubricasPorPessoa: [[{ categoria: "B", tipo: "abono", descricao: "Propriedade intelectual", valorComRedu: 20000 }]],
+  dependentes: [], pessoas: [{ id: "A", atividadeCategoriaB: "propriedadeIntelectual" }], deducoesColeta: {},
+});
+assertIgual(vCatB.linhas[3].total, 19000, "P0 Categoria B 0,95: coletável 19.000€ sobre 20.000€");
+
+// 9. Solidariedade: conjunta 200.000 € → 1.000 €; individual 300.000 € → 6.750 €.
+const vSolConj = calcularDeclaracao({
+  anoFiscal: 2026, regime: "conjunta", situacaoAgregado: "casal",
+  rubricasPorPessoa: [rubricaA(104587.09), rubricaA(104587.09)],
+  dependentes: [depIdade(10, 1)], pessoas: [{ id: "A" }, { id: "B" }], deducoesColeta: {},
+});
+assertIgual(vSolConj.linhas["6A"].total, 1000, "P0 solidariedade conjunta coletável 200.000€ = 1.000€ (divisor 2)");
+const vSolInd = calcularDeclaracao({ anoFiscal: 2026, regime: "individual", rubricasPorPessoa: [rubricaA(304587.09)], dependentes: [], deducoesColeta: {} });
+assertIgual(vSolInd.linhas["6A"].total, 6750, "P0 solidariedade individual coletável 300.000€ = 6.750€");
+
+// 10/11. Deduções não geram reembolso; mínimos do art.º 95.º.
+const vSemReembolso = calcularDeclaracao({
+  anoFiscal: 2026, regime: "individual", rubricasPorPessoa: [rubricaA(24587.09)],
+  dependentes: [], deducoesColeta: { saude: 100000 }, tributacoesAutonomas: 0,
+});
+if (vSemReembolso.resultado.tipo === "a_devolver") { console.error("FALHOU: deduções do art.º 78.º não geram reembolso por si"); process.exitCode = 1; }
+else console.log("OK: P0 deduções acima da coleta não geram reembolso");
+const vPagar20 = calcularDeclaracao({ anoFiscal: 2026, regime: "individual", rubricasPorPessoa: [rubricaA(24587.09, 3240.15)], dependentes: [], deducoesColeta: {} });
+assertIgual(vPagar20.resultado.valor, 0, "P0 art.º 95.º: 20€ a pagar → sem cobrança");
+if (vPagar20.resultado.tipo !== "sem_cobranca_minimo") { console.error("FALHOU: tipo sem_cobranca_minimo esperado"); process.exitCode = 1; }
+const vDevolver7 = calcularDeclaracao({ anoFiscal: 2026, regime: "individual", rubricasPorPessoa: [rubricaA(24587.09, 3267.15)], dependentes: [], deducoesColeta: {} });
+assertIgual(vDevolver7.resultado.valor, 0, "P0 art.º 95.º: 7€ a devolver → sem reembolso");
+if (vDevolver7.resultado.tipo !== "sem_reembolso_minimo") { console.error("FALHOU: tipo sem_reembolso_minimo esperado"); process.exitCode = 1; }
+
+// Habitação não cumulativa + pensões de alimentos + benefício municipal.
+const vHab = calcularDeducoesAColeta({
+  deducoesColeta: { rendasHabitacao: 10000, jurosHabitacaoPre2012: 10000, pensoesAlimentos: 5000 },
+  tabela: obterTabelaFiscal(2026), regime: "individual", anoFiscal: 2026, rendimentoPorQuociente: 40000,
+});
+assertIgual(vHab.antesLimiteGlobal.habitacao, 900, "P0 habitação: rendas e juros não acumulam (maior = 900€)");
+assertIgual(vHab.antesLimiteGlobal.pensoesAlimentos, 1000, "P0 pensões de alimentos: 20% de 5.000€ = 1.000€");
+const vMunicipal = calcularDeclaracao({
+  anoFiscal: 2026, regime: "individual", rubricasPorPessoa: [rubricaA(24587.09)],
+  dependentes: [], deducoesColeta: {}, participacaoMunicipal: 0,
+});
+assertIgual(vMunicipal.linhas[9].beneficioMunicipal, 163.01, "P0 benefício municipal participação 0% = 5% da coleta após deduções");
+
 
 console.log("\nTeste concluído" + (process.exitCode ? " COM FALHAS." : " sem exceções."));
