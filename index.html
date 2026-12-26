@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Antecipa — o seu IRS, um ano antes da hora</title>
+  <meta name="description" content="Carregue os seus talões e recibos verdes mês a mês. O Antecipa simula o seu IRS mês a mês e diz-lhe, hoje, se vai pagar ou receber. Portugal continental, residentes; simulação orientativa." />
+  <meta name="theme-color" content="#0B1D3A" />
+  <!-- Content-Security-Policy: mesmo reforço da app (ver app/index.html).
+       Os dois <script> que esta página tinha inline foram extraídos para
+       assets/landing-*.js e os style="" para classes utilitárias em
+       landing.css, precisamente para não precisar de 'unsafe-inline'. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none';" />
+  <meta name="color-scheme" content="light dark" />
+  <script src="assets/tema-early.js"></script>
+  <meta name="msvalidate.01" content="DE574AEB3467FC78656ED85BC346D64D" />
+  <link rel="icon" href="icons/favicon-32.png" sizes="32x32" />
+  <link rel="icon" href="icons/icon-192.png" sizes="192x192" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <!-- Query string ?v=N só para forçar o browser/CDN a ir buscar a versão
+       nova sempre que landing.css muda — o GitHub Pages serve este
+       ficheiro com cache-control: max-age=600 (10 min), e sem isto quem
+       tivesse a landing em cache via HTTP podia ver HTML novo com CSS
+       antigo por até 10 minutos após um deploy (foi o que aconteceu ao
+       porque o CSS novo — que lhe dá 28px — ainda não tinha chegado).
+       MANUTENÇÃO: subir este número sempre que landing.css mudar. -->
+  <link rel="stylesheet" href="landing.css?v=2" />
+
+  <meta property="og:title" content="Antecipa — o seu IRS, um ano antes da hora" />
+  <meta property="og:description" content="Simulação de IRS mês a mês (Portugal continental, residentes), com os seus dados a ficarem só no seu dispositivo." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://delfos-iq.github.io/antecipa/" />
+</head>
+<body>
+
+  <header class="site-header">
+    <div class="wrap site-header__row">
+      <a href="./" class="lockup" aria-label="Antecipa">
+        <img src="assets/mark.png" alt="" width="40" height="41" class="u-contain" />
+        <span class="lockup__word">antecipa</span>
+      </a>
+      <div class="site-header__acoes">
+        <button type="button" class="tema-toggle" data-toggle-tema aria-pressed="false" aria-label="Mudar para modo escuro">
+          <svg class="tema-toggle__icone tema-toggle__icone--lua" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></svg>
+          <svg class="tema-toggle__icone tema-toggle__icone--sol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+        </button>
+        <a href="app/" class="btn btn-secondary">Abrir o Antecipa</a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Aviso legal fixo, logo abaixo do header, sempre visível sem precisar
+       e que não se possam obviar"). Antes disto o único aviso da landing
+       estava no rodapé (rodape__disclaimer), onde a maioria de quem chega
+       de uma partilha (ex.: LinkedIn) e clica logo em "Abrir o Antecipa"
+       nunca chegava a ver. Mesmo texto do banner âmbar sempre visível
+       dentro da app (app/data/i18n.js, pt.bannerLegal.texto) — mantido
+       igual de propósito, para a mensagem ser consistente entre a landing
+       e a app. -->
+  <div class="legal-banner" role="note">
+    <div class="wrap legal-banner__row">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 9v4M12 17h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
+      <span>O Antecipa é uma ferramenta de simulação e apoio à decisão. Não é aconselhamento fiscal certificado e não substitui a declaração oficial de IRS entregue no Portal das Finanças.</span>
+    </div>
+  </div>
+
+  <main>
+    <section class="hero">
+      <div class="wrap hero__grid">
+        <div>
+          <p class="hero__eyebrow">Para quem já quer saber, não adivinhar</p>
+          <h1>O seu IRS, um ano antes da hora.</h1>
+          <p class="hero__corpo">
+            Acompanhe o ano fiscal mês a mês: carregue cada talão e recibo
+            verde (PDF) ou introduza os valores manualmente, e o Antecipa
+            vai apertando a estimativa do que pode pagar ou receber —
+            com a incerteza assumida, não escondida.
+          </p>
+          <p class="hero__missao">Existe para que ninguém chegue a abril a adivinhar quanto vai pagar.</p>
+          <div class="hero__ctas">
+            <a href="app/" class="btn btn-primary">Começar a antecipar</a>
+            <a href="#como-funciona" class="btn btn-secondary">Ver como funciona</a>
+          </div>
+          <p class="hero__nota">Grátis · sem conta · simulação orientativa com a conta aberta.</p>
+          <div class="requisitos" role="note">
+            <p><strong>Antes de começar:</strong> Portugal continental, residentes fiscais; Categoria A/B e capitais/mais-valias manuais; anos com tabela nesta versão: 2025 e 2026; PDF ou introdução manual.</p>
+            <p><strong>Não cobre:</strong> Madeira/Açores, pensões, rendimentos prediais ou do estrangeiro, regimes especiais, não residentes nem contabilidade organizada. Não é uma réplica exata da liquidação da AT.</p>
+          </div>
+        </div>
+
+        <div class="hero__mock" aria-hidden="true">
+          <div class="mock-card">
+            <div class="mock-card__bar">
+              <span>antecipa.</span>
+              <span>Simulação — exemplo</span>
+            </div>
+            <div class="mock-card__body">
+              <p class="mock-card__label">Com o que já sabemos, o Estado deve-lhe dinheiro.</p>
+              <p class="mock-card__valor num">cerca de 850<span class="moeda">€</span></p>
+              <p class="mock-card__confianca">Exemplo: 8 de 12 meses com números reais — o resto é projeção etiquetada, e a estimativa aperta mês a mês.</p>
+            </div>
+          </div>
+          <p class="mock-card__legenda">Exemplo ilustrativo de simulação</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="confianca">
+      <div class="wrap section__grid section__grid--split">
+        <div class="prose">
+          <h2>Não é uma média. É a conta aberta, linha a linha.</h2>
+          <p class="section__corpo">
+            A maioria das calculadoras de IRS adivinha um valor redondo a
+            partir do seu salário. O Antecipa faz o oposto: simula a
+            cadeia de cálculo do IRS —
+            rendimento global, deduções específicas, quociente familiar,
+            deduções à coleta — e mostra-lhe cada linha, com a referência
+            legal ao lado. É esse rigor que nos interessa — não a média
+            bonita.
+          </p>
+        </div>
+        <div class="detalhe-mock">
+          <div class="detalhe-mock__linha">
+            <span class="detalhe-mock__num">1</span>
+            <span>Rendimento Global<span class="detalhe-mock__legal">art.º 1º e 22º CIRS</span></span>
+            <span class="detalhe-mock__valor num">25.200,00<span class="moeda">€</span></span>
+          </div>
+          <div class="detalhe-mock__linha">
+            <span class="detalhe-mock__num">3</span>
+            <span>Rendimento Coletável<span class="detalhe-mock__legal">art.º 22º CIRS</span></span>
+            <span class="detalhe-mock__valor num">20.612,91<span class="moeda">€</span></span>
+          </div>
+          <div class="detalhe-mock__linha">
+            <span class="detalhe-mock__num">5</span>
+            <span>Quociente Familiar<span class="detalhe-mock__legal">art.º 69º CIRS</span></span>
+            <span class="detalhe-mock__valor num">1,00</span>
+          </div>
+          <div class="detalhe-mock__linha">
+            <span class="detalhe-mock__num">9</span>
+            <span>Coleta Líquida<span class="detalhe-mock__legal">art.º 78º CIRS</span></span>
+            <span class="detalhe-mock__valor num">3.163,18<span class="moeda">€</span></span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="como-funciona">
+      <div class="wrap">
+        <h2 class="u-mb-6">Três passos, mês a mês</h2>
+        <div class="passos">
+          <div class="passo">
+            <p class="passo__numero">1</p>
+            <h3>Carregue o que já tem</h3>
+            <p>Um talão de vencimento, um recibo verde em PDF — ou os valores introduzidos manualmente, mês a mês. Cada valor fica guardado só no seu dispositivo.</p>
+          </div>
+          <div class="passo">
+            <p class="passo__numero">2</p>
+            <h3>O Antecipa preenche o resto</h3>
+            <p>Os meses que ainda não chegaram são projetados a partir do que já sabe de si — uma estimativa etiquetada como projeção, que pode rever e corrigir, não um documento.</p>
+          </div>
+          <div class="passo">
+            <p class="passo__numero">3</p>
+            <h3>Veja o resultado, com a conta aberta</h3>
+            <p>Uma estimativa a pagar ou a devolver, arredondada enquanto faltarem meses, com o detalhe completo por trás e a cobertura real do ano.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="recursos">
+      <div class="wrap">
+        <h2 class="u-mb-3">Feito para a sua vida fiscal real</h2>
+        <p class="section__corpo u-mb-6">
+          Não é só um cálculo de Categoria A. O Antecipa cobre as situações
+          que costumam ficar de fora das calculadoras simples.
+        </p>
+        <div class="recursos-grid">
+          <div class="recurso-card">
+            <div class="recurso-card__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg></div>
+            <h3>Casal? Comparamos os dois regimes por si</h3>
+            <p>Declaração conjunta vs. separada, calculadas lado a lado — com o detalhe de cada uma e oportunidades de poupança nos dois regimes.</p>
+          </div>
+          <div class="recurso-card">
+            <div class="recurso-card__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 3v18h18"/><path d="M7 14l4-4 4 4 5-6"/></svg></div>
+            <h3>Também simula anos já fechados</h3>
+            <p>Além do ano corrente, o Antecipa simula 2025, o ano anterior com tabela nesta versão — útil para conferir uma liquidação já recebida, em simulação.</p>
+          </div>
+          <div class="recurso-card">
+            <div class="recurso-card__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/><path d="M9 15h6M9 11h2"/></svg></div>
+            <h3>Recibos verdes com o coeficiente certo</h3>
+            <p>Diga-nos a sua atividade — enfermagem, medicina e outras profissões da tabela do art.º 151º ficam logo com o coeficiente de 0,75, em vez do 0,35 genérico, e a retenção estimada ajusta-se sozinha.</p>
+          </div>
+          <div class="recurso-card">
+            <div class="recurso-card__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="10"/></svg></div>
+            <h3>Não confie só na nossa palavra</h3>
+            <p>O motor de cálculo é testado com casos sintéticos e vetores legais, e mostra cada linha com a referência legal. Não substitui a liquidação oficial da AT.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="wrap">
+        <div class="privacidade">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M7 10V7a5 5 0 0110 0v3"/></svg>
+          <div>
+            <h2>Os seus dados não saem do telemóvel ou do computador</h2>
+            <p>Sem contas e sem servidor nosso: os seus dados fiscais não são enviados e ficam neste dispositivo. Só saem se exportar um PDF ou um backup e decidir partilhá-los — atenção, o backup JSON não está encriptado. Limpar os dados do site no browser apaga a simulação guardada.</p>
+          </div>
+        </div>
+
+        <div class="revisao-fiscal">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="10"/></svg>
+          <div>
+            <h3>Dados fiscais revistos, com data e fonte</h3>
+            <p id="revisao-fiscal-texto">Dados fiscais revistos em dezembro de 2026 · próxima revisão prevista: março de 2027. Versão da app: 2.80.</p>
+            <p class="revisao-fiscal__nota">Cada valor fiscal usado no motor de cálculo (escalões, deduções, IAS) tem uma fonte registada — lei publicada em Diário da República sempre que possível — e é revisto sempre que sai uma alteração relevante, como a descida de IRS anunciada para novembro de 2026.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="wrap">
+        <p class="secao-visao">Queremos que confirmar o IRS seja tão normal como ver o saldo do banco — todos os meses, não uma vez por ano em abril.</p>
+        <h2 class="u-mb-6">Dois cenários. Uma resposta simples.</h2>
+        <div class="voz-grid">
+          <p class="voz-card voz-card--devolver">"Com o que já sabemos, o Estado deve-lhe dinheiro."</p>
+          <p class="voz-card voz-card--pagar">"Vai faltar pagar. Ainda tem tempo para se preparar."</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="contacto">
+      <div class="wrap">
+        <div class="contacto">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 7l10 6 10-6"/></svg>
+          <div>
+            <h2>Tem uma dúvida ou encontrou um erro?</h2>
+            <p>Escreva-nos diretamente — é uma pessoa a responder, não uma equipa de apoio, por isso a resposta pode demorar alguns dias. <strong>Nunca envie documentos fiscais, talões nem backups por email</strong>; descreva apenas o problema.</p>
+            <a href="mailto:pedicode.app@gmail.com?subject=Antecipa" class="btn btn-secondary contacto__btn">pedicode.app@gmail.com</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="rodape">
+    <div class="wrap">
+      <h2>Comece a antecipar o seu IRS</h2>
+      <a href="app/" class="btn btn-primary">Abrir o Antecipa</a>
+      <div class="rodape__linha">
+        <span>antecipa. — Delfos-IQ</span>
+        <span>Motor de cálculo partilhado com Liberdade Fiscal — produtos e marcas separados</span>
+      </div>
+      <p class="rodape__disclaimer">
+        Simulação orientativa com base nos documentos carregados. Não substitui a declaração oficial de IRS nem aconselhamento fiscal certificado.
+      </p>
+      <p class="rodape__copyright">© <span id="ano-copyright">2026</span> Antecipa, simulador de IRS — todos os direitos reservados. Versão 2.80.</p>
+    </div>
+  </footer>
+
+  <!-- Import direto do módulo de dados fiscais da app só para manter esta
+       página estática sincronizada com uma única fonte de verdade (a data
+       de revisão fiscal) — não carrega mais nada da app, e falha em
+       silêncio (mantendo o texto estático já no HTML) se o módulo não
+       carregar por algum motivo. -->
+  <script type="module" src="assets/landing-revisao.js"></script>
+  <script src="assets/landing-copyright.js"></script>
+  <script type="module" src="assets/tema.js"></script>
+</body>
+</html>

@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Antecipa — o seu IRS, um ano antes da hora</title>
+  <meta name="description" content="Antecipa: simulação de IRS mês a mês (Portugal continental, residentes), um ano antes da campanha de entrega." />
+  <meta name="theme-color" content="#0B1D3A" />
+  <!-- Meta tags próprias do iOS
+       entre navegadores/Android/iOS, pedida pelo utilizador) — o manifest.json
+       já tinha "display": "standalone" e um conjunto completo de ícones,
+       mas o Safari do iOS HISTORICAMENTE não lê o modo de visualização
+       do manifest.json ao abrir uma app adicionada ao ecrã principal —
+       precisa destas tags próprias da Apple para abrir em ecrã inteiro
+       (sem a barra de endereço/chrome do Safari) em vez de se comportar
+       como um separador normal. apple-mobile-web-app-title define o
+       nome mostrado debaixo do ícone no ecrã principal (sem isto, usa o
+       <title> completo da página, demasiado comprido). O Android/Chrome
+       não precisa disto — já respeita o manifest.json sozinho. -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Antecipa" />
+  <!-- color-scheme: sem isto, os controlos
+       NATIVOS do navegador (setas do <select>, scrollbars, etc.) ficam
+       sempre no estilo claro, mesmo com o resto da app já em modo
+       escuro (ver @media (prefers-color-scheme: dark) em style.css) —
+       mistura visual, mais notória no iOS (o seletor em roda do <select>)
+       e no scrollbar do Chrome/Android. "light dark" deixa o motor do
+       navegador escolher sozinho conforme prefers-color-scheme, tal
+       como a app já faz para o resto das cores. -->
+  <meta name="color-scheme" content="light dark" />
+  <!-- Content-Security-Policy: tudo da mesma origem (dependências
+       autoalojadas em vendor/, fontes do sistema). Sem unsafe-inline/
+       unsafe-eval em scripts; style-src-attr transitório porque a UI
+       ainda usa atributos style inline. frame-ancestors em meta é
+       ignorado pelos browsers — a mitigação é seguranca-frame.js. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'; media-src 'none'; upgrade-insecure-requests" />
+  <meta name="referrer" content="no-referrer" />
+  <script src="seguranca-frame.js"></script>
+  <!-- tema-early.js (botão de alternar tema — ver
+       assets/tema-early.js para a explicação completa): <script>
+       clássico, carregado antes do stylesheet para correr antes da 1ª
+       pintura e evitar o "flash" do tema errado. Partilhado com a
+       landing (../assets/, mesmo ficheiro). -->
+  <script src="../assets/tema-early.js"></script>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="../icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="../icons/icon-192.png" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app">
+    <header class="app-header">
+      <div class="app-header__row">
+        <!-- Sobre o fundo escuro do cabeçalho usa-se a versão em badge
+             (fundo claro arredondado) do logotipo, tal como a arte de
+             referência mostra para o ícone da app — ver secção 4 do
+             BRAND.md. Liga à landing pública (../) — os dados ficam todos
+             na IndexedDB do dispositivo, por isso voltar à app depois não
+             perde nada, é só navegação. -->
+        <a href="../" class="app-header__logo" aria-label="Antecipa — voltar à página inicial">
+          <img class="brand-mark" src="../assets/mark-badge.png" alt="" width="44" height="44" />
+          <span class="brand-wordmark">antecipa</span>
+        </a>
+        <!-- Botão de alternar tema — ver index.html (landing)
+             e app/style.css para a explicação completa. -->
+        <button type="button" class="tema-toggle" data-toggle-tema aria-pressed="false" aria-label="Mudar para modo escuro">
+          <svg class="tema-toggle__icone tema-toggle__icone--lua" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></svg>
+          <svg class="tema-toggle__icone tema-toggle__icone--sol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="legal-banner" role="note">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 10.5v6M12 7.5h.01"/></svg>
+      <span id="legal-banner-texto"></span>
+    </div>
+
+    <main class="app-main" id="main-view" aria-live="polite">
+      <p class="muted">A carregar…</p>
+      <noscript><p>Esta aplicação precisa de JavaScript ativo para funcionar. Os seus dados ficam neste dispositivo.</p></noscript>
+    </main>
+
+    <nav class="bottom-nav" id="bottom-nav" hidden>
+      <button class="bottom-nav__item" data-rota="acumulado">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20V10M12 20V4M20 20v-7"/></svg>
+        Dashboard
+      </button>
+      <button class="bottom-nav__item" data-rota="mensal" aria-current="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
+        Meses
+      </button>
+      <button class="bottom-nav__item" data-rota="deducoes">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 3v18M4 8h5M4 13h5M4 18h5M15 3v18M15 8h5M15 13h5"/></svg>
+        Deduções
+      </button>
+      <button class="bottom-nav__item" data-rota="simulacao">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 12l5-5"/></svg>
+        Simulação
+      </button>
+      <button class="bottom-nav__item" data-rota="perfil">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-6 8-6s8 2 8 6"/></svg>
+        Perfil
+      </button>
+    </nav>
+
+    <!-- Aviso de nova versão (ver registarServiceWorker() em app.js):
+         escondido por omissão,
+         mostrado via JS só quando há mesmo um service worker novo
+         pronto (nunca na primeira instalação). O botão limita-se a
+         recarregar a página — o service worker novo já está ativo
+         nessa altura (sw.js já faz skipWaiting()+clients.claim()
+         sozinho), só falta o browser voltar a pedir os ficheiros. -->
+    <div class="update-toast" id="update-toast" hidden role="status">
+      <span id="update-toast-texto"></span>
+      <button id="update-toast-btn" class="update-toast__btn" type="button"></button>
+    </div>
+  </div>
+
+  <!-- Sem scripts de terceiros: pdf.js e jsPDF vivem em vendor/ e são
+       carregados de forma preguiçosa pelos módulos que os usam. -->
+
+  <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/tema.js"></script>
+</body>
+</html>
