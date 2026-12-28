@@ -34,7 +34,7 @@ export function parsearReciboVerde(textoBruto) {
     // A taxa ("Taxa de Retenção: 25%") não é a retenção em euros.
     ["retenção", /(?<!Taxa\s+de\s*)Reten[çc][ãa]o(?:\s*na\s*Fonte)?[:\s]+([\d.,]+)\s*€?(?!\s*%)/gi],
     ["NIF", /NIF(?:\s*(?:do\s*)?(?:Emitente|Prestador))?[:\s]+(\d{9})/gi],
-    ["data", /Data(?:\s*de\s*Emiss[ãa]o)?[:\s]+(\d{2}[\/\-]\d{2}[\/\-]\d{4})/gi],
+    ["data", /Data(?:\s*de\s*Emiss[ãa]o)?[:\s]+(\d{2}[/-]\d{2}[/-]\d{4})/gi],
   ]) {
     if (valoresDistintos(texto, regex).length > 1) {
       avisos.push(`O documento apresenta valores diferentes para "${rotulo}". Confira qual é o correto na pré-visualização.`);
@@ -45,7 +45,7 @@ export function parsearReciboVerde(textoBruto) {
   const retencao = paraNumero(texto.match(/(?<!Taxa\s+de\s*)Reten[çc][ãa]o(?:\s*na\s*Fonte)?[:\s]+([\d.,]+)\s*€?(?!\s*%)/i)?.[1]);
   const taxaRetencao = paraNumero(texto.match(/Taxa\s*de\s*Reten[çc][ãa]o[:\s]+([\d.,]+)\s*%/i)?.[1]);
   const nifEmitente = texto.match(/NIF(?:\s*(?:do\s*)?(?:Emitente|Prestador))?[:\s]+(\d{9})/i)?.[1] ?? null;
-  const data = texto.match(/Data(?:\s*de\s*Emiss[ãa]o)?[:\s]+(\d{2}[\/\-]\d{2}[\/\-]\d{4})/i)?.[1] ?? null;
+  const data = texto.match(/Data(?:\s*de\s*Emiss[ãa]o)?[:\s]+(\d{2}[/-]\d{2}[/-]\d{4})/i)?.[1] ?? null;
   const descricaoBruta = texto.match(/Descri[çc][ãa]o[:\s]+([^\n]{3,120})/i)?.[1]?.trim() ?? null;
   const descricao = descricaoBruta ? sanearTextoDocumento(descricaoBruta, 200) : null;
 

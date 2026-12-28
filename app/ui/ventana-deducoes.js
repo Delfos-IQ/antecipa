@@ -24,7 +24,7 @@
 // via somaMapa em engine/numero.js), não duplicada aqui.
 import { pt } from "../data/i18n.js";
 import { getDeducoesColeta, saveDeducoesColeta, getHousehold, getPessoas, getDependentes, getTodasRubricas } from "../storage/db.js";
-import { parseValorPt, formatarValorInput, mostrarErroCampo, limparErroCampo, criarIndicadorGuardado, gravarComIndicador, cssEscape } from "./utils/validacao.js";
+import { parseValorPt, formatarValorInput, mostrarErroCampo, limparErroCampo, criarIndicadorGuardado, gravarComIndicador } from "./utils/validacao.js";
 import { calcularDeducoesAColeta } from "../engine/calculo-irs.js";
 import { obterTabelaFiscal } from "../data/legislacao-2026.js";
 import { escapeHtml } from "./utils/escape-html.js";

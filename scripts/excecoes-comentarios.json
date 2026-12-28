@@ -1,0 +1,194 @@
+[
+  {
+    "ficheiro": "app/tests/test-engine.mjs",
+    "linha": "// Pedido do utilizador (02/09/2026): \"para alguém que não tenha PPR, a app"
+  },
+  {
+    "ficheiro": "app/tests/test-engine.mjs",
+    "linha": "console.log(\"\\n--- Categoria B: coeficiente por atividade escolhida em Perfil (04/09/2026, a pedido do utilizador, enfermeiro) ---\");"
+  },
+  {
+    "ficheiro": "app/tests/test-engine.mjs",
+    "linha": "  // Sindicato/ADSE nunca apareceram nos documentos reais deste teste (0%"
+  },
+  {
+    "ficheiro": "app/tests/test-engine.mjs",
+    "linha": "console.log(\"\\n--- Subsídio de férias/Natal projetado passa a ser editável (pedido do utilizador, 22/09/2026: 'los subsidios prorrateados... tendrian que tener la oportunidad de editarlos') ---\");"
+  },
+  {
+    "ficheiro": "app/tests/test-engine.mjs",
+    "linha": "// gerais e familiares, art.º 78º-B). Caso real: rendimento alto (último"
+  },
+  {
+    "ficheiro": "app/tests/test-engine.mjs",
+    "linha": "// Reprodução da estrutura de um caso real (números redondos/fictícios por"
+  },
+  {
+    "ficheiro": "app/tests/test-engine.mjs",
+    "linha": "// a mesma estrutura que expôs os bugs num caso real (um dos titulares com"
+  },
+  {
+    "ficheiro": "app/tests/test-engine.mjs",
+    "linha": "console.log(\"\\n--- Ano fiscal 2025 (adicionado 04/09/2026, a pedido do utilizador, para simulação retrospetiva) ---\");"
+  },
+  {
+    "ficheiro": "app/tests/test-engine.mjs",
+    "linha": "console.log(\"\\n--- Ascendentes, deficiência e trabalho doméstico (04/09/2026, a pedido do utilizador a partir do folheto oficial de deduções da AT) ---\");"
+  },
+  {
+    "ficheiro": "app/tests/test-engine.mjs",
+    "linha": "console.log(\"\\n--- Encargos com lares (art.º 84º CIRS, 24/09/2026, a pedido do utilizador) ---\");"
+  },
+  {
+    "ficheiro": "app/tests/test-engine.mjs",
+    "linha": "// \"Contribuições\" da declaração real dele. Ou seja, essa coluna oficial já"
+  },
+  {
+    "ficheiro": "app/tests/test-engine.mjs",
+    "linha": "  // Mesmo caso real já usado em 03/09 e 22/09/2026 para corrigir 4 bugs"
+  },
+  {
+    "ficheiro": "app/data/legislacao-2026.js",
+    "linha": "// Antes de usar este motor para uma declaração real, confirme cada bloco"
+  },
+  {
+    "ficheiro": "app/data/legislacao-2026.js",
+    "linha": "    // Ano fiscal 2025 — ADICIONADO a pedido do utilizador (04/09/2026): \"Podemos"
+  },
+  {
+    "ficheiro": "app/data/legislacao-2026.js",
+    "linha": "    // CIRS) — adicionado 04/09/2026, a pedido do utilizador (confirmou ser"
+  },
+  {
+    "ficheiro": "app/data/legislacao-2026.js",
+    "linha": "    // lia a retenção de documentos REAIS já carregados (o que estava"
+  },
+  {
+    "ficheiro": "app/data/legislacao-2026.js",
+    "linha": "      // ainda não modelava. Pedido do utilizador, depois de partilhar o link:"
+  },
+  {
+    "ficheiro": "app/data/legislacao-2026.js",
+    "linha": "    // IRS Jovem (art.º 12º-B CIRS) — NOVO (24/09/2026, pedido do utilizador)."
+  },
+  {
+    "ficheiro": "app/data/legislacao-2026.js",
+    "linha": "          \"euros a partir de 2027\\\"). ATUALIZADO 13/10/2026 (2ª ronda de investigação, pedido do utilizador): \" +"
+  },
+  {
+    "ficheiro": "app/data/legislacao-2026.js",
+    "linha": "          \"usar este valor numa declaração real.\","
+  },
+  {
+    "ficheiro": "app/data/legislacao-2026.js",
+    "linha": "          \"em 13/10/2026 (pedido do utilizador): pesquisa alargada não encontrou nenhuma fonte primária (texto do \" +"
+  },
+  {
+    "ficheiro": "app/data/legislacao-2026.js",
+    "linha": "      // mecanismo geral (agora verificado contra um caso real); os"
+  },
+  {
+    "ficheiro": "app/data/legislacao-2026.js",
+    "linha": "      // contra o Diário da República, e o caso real usado nesta auditoria"
+  },
+  {
+    "ficheiro": "app/data/legislacao-2026.js",
+    "linha": "        \"investigação de 13/10/2026 (INVESTIGAÇÃO 13/10/2026, pedido do utilizador, 2ª ronda): pesquisa dedicada \" +"
+  },
+  {
+    "ficheiro": "app/data/legislacao-2026.js",
+    "linha": "    // IRS Jovem (art.º 12º-B CIRS) — NOVO (24/09/2026, pedido do utilizador:"
+  },
+  {
+    "ficheiro": "app/ui/ventana-13.js",
+    "linha": "      : { texto: \"Ano completo com documentos reais. Reveja as deduções e a simulação.\", rota: \"simulacao\", label: \"Ver simulação\" };"
+  },
+  {
+    "ficheiro": "app/style.css",
+    "linha": "     Pedido do utilizador: unificar as margens internas da app inteira, em"
+  },
+  {
+    "ficheiro": "app/style.css",
+    "linha": "/* 20/10/2026 (3ª volta, mesmo dia) — pedido do utilizador: \"un botón para"
+  },
+  {
+    "ficheiro": "app/style.css",
+    "linha": "    /* REDESENHO do modo escuro (20/10/2026, 2ª volta — pedido do utilizador:"
+  },
+  {
+    "ficheiro": "app/style.css",
+    "linha": "       a pedido do utilizador (\"más sobrio, con una estética más selecta\"),"
+  },
+  {
+    "ficheiro": "app/style.css",
+    "linha": "   20/10/2026, pedido do utilizador: \"un botón para alternar entre el modo"
+  },
+  {
+    "ficheiro": "app/style.css",
+    "linha": "    /* 300px (antes 240px) — pedido do utilizador (20/10/2026): \"el menú"
+  },
+  {
+    "ficheiro": "app/style.css",
+    "linha": "  /* Logótipo maior em escritório (20/10/2026, pedido do utilizador: \"yo queria"
+  },
+  {
+    "ficheiro": "app/style.css",
+    "linha": "    /* gap/padding maiores (20/10/2026, pedido do utilizador: \"el menú lateral"
+  },
+  {
+    "ficheiro": "app/style.css",
+    "linha": "   25/09/2026 (5ª volta, mesmo dia): pedido do utilizador — unificar as"
+  },
+  {
+    "ficheiro": "app/style.css",
+    "linha": "/* ---------- Perfil em cartões \"premium\" (20/10/2026, pedido do utilizador:"
+  },
+  {
+    "ficheiro": "app/style.css",
+    "linha": "   Ventana Deduções (22/09/2026, pedido do utilizador: replicar a barra do"
+  },
+  {
+    "ficheiro": "app/style.css",
+    "linha": "/* Ícones dos cartões de Deduções (24/09/2026, pedido do utilizador ao ver os"
+  },
+  {
+    "ficheiro": "app/style.css",
+    "linha": "/* 28px (antes 20px) — pedido do utilizador (20/10/2026): \"imágenes SVG"
+  },
+  {
+    "ficheiro": "app/style.css",
+    "linha": "   mês a mês\" / exportar PDF (20/10/2026, pedido do utilizador: \"los botones"
+  },
+  {
+    "ficheiro": "app/style.css",
+    "linha": "   estreitos. Unificado aqui (25/09/2026, pedido do utilizador: \"mira el"
+  },
+  {
+    "ficheiro": "app/style.css",
+    "linha": "  /* Encolhidos (25/09/2026, pedido do utilizador:"
+  },
+  {
+    "ficheiro": "app/style.css",
+    "linha": "  /* display:grid + gap (20/10/2026, pedido do utilizador: \"en tarjetas"
+  },
+  {
+    "ficheiro": "app/style.css",
+    "linha": "/* Rendimento líquido por mês (25/09/2026, pedido do utilizador: \"los gráficos"
+  },
+  {
+    "ficheiro": "app/style.css",
+    "linha": "/* Cor ao atingir 100% do teto (19/10/2026, pedido do utilizador): era --pagar"
+  },
+  {
+    "ficheiro": "app/style.css",
+    "linha": "   a mesma cor verde do selo \"a devolver\" — o pedido do utilizador foi"
+  },
+  {
+    "ficheiro": "app/style.css",
+    "linha": "/* Alternar \"Com projeção\" / \"Só dados reais\" (21/09/2026, pedido do utilizador) */"
+  },
+  {
+    "ficheiro": "app/style.css",
+    "linha": "/* Detalhe mês a mês da projeção (21/09/2026, pedido do utilizador: poder validar"
+  }
+]

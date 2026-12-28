@@ -6,7 +6,7 @@
 // ("transformar acumulado em dashboard... colocar gráficos de evolução").
 
 import { pt } from "../data/i18n.js";
-import { getTodasRubricas, getDeducoesColeta, getHousehold, getPessoas } from "../storage/db.js";
+import { getTodasRubricas, getDeducoesColeta, getHousehold } from "../storage/db.js";
 import { escapeHtml } from "./utils/validacao.js";
 import { obterTabelaFiscal } from "../data/legislacao-2026.js";
 import { calcularDeducaoSaude } from "../engine/deducoes/saude.js";
@@ -120,7 +120,6 @@ export async function renderVentana13({ container, anoFiscal, onNavegar = null }
   const { documentos, rubricas } = await getTodasRubricas(anoFiscal);
   const household = await getHousehold();
   const deducoesColeta = await getDeducoesColeta(anoFiscal, "household");
-  const pessoas = await getPessoas().catch(() => []);
   // Rendimento manual anual também conta aqui — antes o Resumo dizia
   // «sem dados» a quem só usa introdução manual anual.
   const manualPorPessoa = deducoesColeta.rendimentoManualPorPessoa || {};
@@ -137,7 +136,6 @@ export async function renderVentana13({ container, anoFiscal, onNavegar = null }
   let adse = 0;
   let outrosDescontos = 0;
   let ilíquido = 0;
-  let liquidoAcumulado = 0;
 
   for (const r of rubricas) {
     const valor = r.valorComRedu ?? 0;
@@ -153,7 +151,7 @@ export async function renderVentana13({ container, anoFiscal, onNavegar = null }
 
   if (temManual) { ilíquido += manualBruto; irsRetido += manualRetencoes; }
   const totalDescontos = irsRetido + segurancaSocial + sindicato + adse + outrosDescontos;
-  liquidoAcumulado = ilíquido - totalDescontos;
+  const liquidoAcumulado = ilíquido - totalDescontos;
   const taxaEfetiva = ilíquido > 0 ? (irsRetido / ilíquido) * 100 : 0;
   const mesesComDados = new Set(documentos.map((d) => d.mes));
 

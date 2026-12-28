@@ -3,7 +3,7 @@
 // gerais; 100% transportes públicos e assinaturas de imprensa; 35%
 // medicamentos veterinários; 30% desporto/ginásios; 15% setores
 // culturais apenas quando a tabela do ano o prevê (2026).
-import { round2, baseMapaPorRegime, clampEur, eur } from "../numero.js";
+import { baseMapaPorRegime, clampEur, eur } from "../numero.js";
 const clamp = clampEur;
 export function calcularExigenciaFatura({ deducoesColeta, limites, regime, pessoaPropriaId }) {
   const cfg = limites.exigenciaFatura;

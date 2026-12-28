@@ -24,7 +24,7 @@
   try {
     var guardado = localStorage.getItem(CHAVE);
     if (guardado === "light" || guardado === "dark") tema = guardado;
-  } catch (erro) {
+  } catch (_erro) {
     // localStorage pode falhar (ex.: alguns modos de navegação privada) —
     // sem problema, cai-se para a preferência do sistema operativo abaixo.
   }

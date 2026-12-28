@@ -26,6 +26,14 @@
   --paper: #f1f3f6;
   --card: #ffffff;
   --hairline: #dce7f5;
+  /* --border-campo (28/12/2026, auditoria de acessibilidade):
+     --hairline sozinho dá só 1.25:1 de contraste contra o fundo
+     branco dos cartões — bem abaixo do 3:1 que o WCAG 2.2 (critério
+     1.4.11, Non-text Contrast) pede para os limites de um campo que
+     a pessoa precisa de ver para saber onde pode escrever. Variável
+     à parte para não alterar --hairline nos outros usos (separadores
+     decorativos), onde este critério não se aplica. */
+  --border-campo: #6a86a4;
   --brass: #1f4e9e;
   --brass-light: #5b8dd9;
   --brass-soft: #dce7f5;
@@ -206,6 +214,7 @@
     --paper: #0a0b10;
     --card: #15161c;
     --hairline: #2c2920;
+    --border-campo: #726c60; /* mesmo motivo do modo claro — ver :root */
     --brass: #8a6a30;
     --brass-light: #e3c88a;
     --brass-soft: #332a14;
@@ -249,6 +258,24 @@ button, input, select, textarea { font-family: inherit; font-size: 1rem; }
 .num, .cifra, [data-num] {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
+}
+
+/* Skip-link (28/12/2026, auditoria de acessibilidade): escondido fora do
+   ecrã até receber foco por teclado, como pede o WCAG 2.4.1. Cabeçalho
+   só tem 2 elementos interativos antes do conteúdo, por isso o ganho é
+   pequeno, mas é prática padrão e sem custo. */
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  z-index: 1000;
+  background: var(--navy-deep);
+  color: #fff;
+  padding: 10px 16px;
+  border-radius: 0 0 var(--radius-sm) 0;
+}
+.skip-link:focus {
+  left: 0;
 }
 /* O "€" formatado pelo Intl vem separado por um nbsp, que numa fonte
    monoespaçada ocupa a largura de um caractere — parece desalinhado do
@@ -830,7 +857,7 @@ label { display: block; font-weight: 500; margin-bottom: var(--space-1); font-si
 .campo-data__linha .campo-data__ano { width: 60px; text-align: center; flex: none; padding-left: 4px; padding-right: 4px; }
 input[type="text"], input[type="number"], input[type="date"], input[type="email"], select {
   width: 100%;
-  border: 1px solid var(--hairline);
+  border: 1px solid var(--border-campo);
   border-radius: var(--radius-sm);
   background: var(--card);
   /* Encolhidos (25/09/2026, pedido do utilizador:

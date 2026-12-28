@@ -24,6 +24,10 @@ let pdfjsLibPromise = null;
 // fica cacheada: uma nova tentativa volta a tentar.
 export function carregarPdfJs() {
   if (!pdfjsLibPromise) {
+    // URL_PDFJS é uma constante interna (new URL(..., import.meta.url) com
+    // versão fixa do package.json), nunca entrada do utilizador; a regra
+    // não consegue seguir o valor através de um objeto URL.
+    // eslint-disable-next-line no-unsanitized/method -- intencional, ver comentário acima
     pdfjsLibPromise = import(URL_PDFJS.href)
       .then((mod) => {
         mod.GlobalWorkerOptions.workerSrc = URL_WORKER.href;

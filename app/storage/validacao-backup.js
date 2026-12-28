@@ -36,6 +36,8 @@ const TOPES_STORE = {
 // Remove caracteres de controlo e de direção bidirecional de texto livre.
 export function sanearTextoLivre(texto, maximo = 1000) {
   return String(texto ?? "")
+    // Remove caracteres de controlo e bidi de texto não confiável (ver comentário acima).
+    // eslint-disable-next-line no-control-regex -- intencional, ver comentário acima
     .replace(/[\u0000-\u001F\u007F-\u009F\u200E\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, "")
     .slice(0, maximo);
 }

@@ -277,7 +277,7 @@ const CHAVE_COEFICIENTE_POR_ATIVIDADE = {
 };
 
 function calcularDeducoesEspecificas({
-  rendimentoGlobal,
+  rendimentoGlobal: _rendimentoGlobal,
   rubricasPorPessoa,
   tabela,
   coeficienteB,

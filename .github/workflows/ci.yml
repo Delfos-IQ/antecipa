@@ -2,7 +2,8 @@ name: CI
 
 # Verificação completa em cada push/PR: sintaxe JS/MJS, hashes do vendor,
 # precache do service worker, versões, ausência de CDN, escaneo de
-# segredos/comentários (scripts/verificar.mjs) e suite de testes.
+# segredos/comentários (scripts/verificar.mjs), lint (ESLint, regras de
+# segurança) e suite de testes.
 # Sem segredos, sem escrita: o token só lê o repositório.
 
 on:
@@ -27,7 +28,11 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "22"
+      - name: Instalar devDependencies (eslint)
+        run: npm ci
       - name: Verificação estrutural (sintaxe, vendor, precache, versões)
         run: npm run check
+      - name: Lint (regras de segurança)
+        run: npm run lint
       - name: Suite de testes
         run: npm test

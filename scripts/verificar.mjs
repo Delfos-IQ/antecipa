@@ -39,7 +39,7 @@ for (const ficheiro of listarFicheiros(RAIZ, { excluir: EXCLUIR })) {
 const dirVendor = join(RAIZ, "app/vendor");
 const somas = new Map();
 for (const linha of readFileSync(join(dirVendor, "SHA256SUMS"), "utf8").trim().split("\n")) {
-  const m = /^([0-9a-f]{64})  \.\/(.+)$/.exec(linha.trim());
+  const m = /^([0-9a-f]{64}) {2}\.\/(.+)$/.exec(linha.trim());
   if (!m) { falhar(`vendor: linha inválida em SHA256SUMS: ${linha}`); continue; }
   somas.set(m[2], m[1]);
 }
@@ -158,19 +158,71 @@ for (const ficheiro of listarFicheiros(RAIZ, { excluir: [...EXCLUIR, "package-lo
   }
 }
 
-// 7. Comentários genéricos no núcleo: sem referências a casos/documentos
-// reais nem diário de pedidos nas áreas de parsers/engine/storage/export.
+// 7. Comentários com referências a casos/documentos reais ou diário de
+// pedidos ("pedido do utilizador", "caso real", etc.) — é assim que um
+// nome ou cifra real se infiltra num comentário (aconteceu em dez/2026:
+// um nome e uma cifra reais acabaram em app/tests e app/style.css).
+//
+// No núcleo (parsers/engine/storage/export) estes padrões nunca deviam
+// aparecer — são áreas de lógica pura, qualquer ocorrência falha sempre.
+//
+// Fora do núcleo (tests/data/ui/style.css) este tipo de comentário É a
+// convenção aceite de histórico de desenvolvimento do projeto — por
+// isso aqui compara-se contra uma lista de exceções já revista
+// (scripts/excecoes-comentarios.json, uma entrada por ficheiro+linha
+// exacta): uma ocorrência já na lista passa; uma ocorrência NOVA (linha
+// que não está lá) falha a CI, obrigando a rever à mão se há um nome ou
+// cifra real antes de a aprovar (adicionando-a ao ficheiro de exceções).
 const PADROES_DIARIO = [
   /tal[õo]es reais/i, /declaraç[ãa]o real/i, /caso real/i,
   /pedido do utilizador/i, /bug reportado/i, /documentos reais/i,
 ];
-for (const area of ["app/parsers", "app/engine", "app/storage", "app/export"]) {
+const AREAS_NUCLEO = ["app/parsers", "app/engine", "app/storage", "app/export"];
+const AREAS_HISTORICO = ["app/tests", "app/data", "app/ui"];
+const FICHEIROS_HISTORICO = ["app/style.css"];
+
+for (const area of AREAS_NUCLEO) {
   for (const ficheiro of listarFicheiros(join(RAIZ, area))) {
     const fonte = readFileSync(ficheiro, "utf8");
     for (const padrao of PADROES_DIARIO) {
       if (padrao.test(fonte)) falhar(`comentários: referência não genérica em ${relative(RAIZ, ficheiro)} (${padrao.source})`);
     }
   }
+}
+
+const ficheiroExcecoes = join(RAIZ, "scripts/excecoes-comentarios.json");
+const excecoes = existsSync(ficheiroExcecoes) ? JSON.parse(readFileSync(ficheiroExcecoes, "utf8")) : [];
+const excecoesPorChave = new Map(excecoes.map((e) => [`${e.ficheiro}\u0000${e.linha.trim()}`, e]));
+const excecoesUsadas = new Set();
+
+function verificarComExcecoes(ficheiroAbs) {
+  if (!existsSync(ficheiroAbs)) return;
+  const rel = relative(RAIZ, ficheiroAbs);
+  const linhas = readFileSync(ficheiroAbs, "utf8").split("\n");
+  linhas.forEach((linha, i) => {
+    for (const padrao of PADROES_DIARIO) {
+      if (!padrao.test(linha)) continue;
+      const chave = `${rel}\u0000${linha.trim()}`;
+      if (excecoesPorChave.has(chave)) {
+        excecoesUsadas.add(chave);
+      } else {
+        falhar(
+          `comentários: referência NOVA e não revista em ${rel}:${i + 1} (${padrao.source}) — ` +
+          `confirme que não há nome/cifra real e, se for genérica, aprove acrescentando-a a scripts/excecoes-comentarios.json`
+        );
+      }
+    }
+  });
+}
+
+for (const area of AREAS_HISTORICO) {
+  for (const ficheiro of listarFicheiros(join(RAIZ, area))) verificarComExcecoes(ficheiro);
+}
+for (const nome of FICHEIROS_HISTORICO) verificarComExcecoes(join(RAIZ, nome));
+
+if (excecoesUsadas.size < excecoesPorChave.size) {
+  const obsoletas = excecoesPorChave.size - excecoesUsadas.size;
+  console.warn(`Aviso: ${obsoletas} exceção(ões) em excecoes-comentarios.json já não correspondem a nenhuma linha atual — pode limpá-las.`);
 }
 
 if (problemas.length) {

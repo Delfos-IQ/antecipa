@@ -35,6 +35,8 @@ const LIMITE_VALOR = 10_000_000;
 // vindo do documento, para não confundir a leitura na confirmação.
 export function sanearTextoDocumento(texto, maximo = 200) {
   return String(texto ?? "")
+    // Remove caracteres de controlo e bidi de texto não confiável (ver comentário acima).
+    // eslint-disable-next-line no-control-regex -- intencional, ver comentário acima
     .replace(/[\u0000-\u001F\u007F-\u009F\u200E\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, "")
     .slice(0, maximo)
     .trim();

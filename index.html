@@ -11,6 +11,12 @@
        assets/landing-*.js e os style="" para classes utilitárias em
        landing.css, precisamente para não precisar de 'unsafe-inline'. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none';" />
+  <meta name="referrer" content="no-referrer" />
+  <!-- frame-ancestors acima é ignorado pelos browsers quando entregue
+       via <meta> (só funciona como cabeçalho HTTP, que o alojamento
+       estático não permite definir) — a mitigação real é este script,
+       partilhado com a app (ver app/index.html). -->
+  <script src="assets/seguranca-frame.js"></script>
   <meta name="color-scheme" content="light dark" />
   <script src="assets/tema-early.js"></script>
   <meta name="msvalidate.01" content="DE574AEB3467FC78656ED85BC346D64D" />

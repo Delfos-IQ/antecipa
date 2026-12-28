@@ -24,6 +24,9 @@ export const LIMITE_MAXIMO = 10000000;
 // "1234.56", "1 234,56", "1.234" (milhares), com € opcional.
 // Devolve { ok, valor, vazio, erro } — nunca transforma inválido em 0.
 export function parseValorPt(texto, { min = null, max = LIMITE_MAXIMO, permitirNegativo = false } = {}) {
+  // classe inclui NBSP (U+00A0) e espaço fino insecável (U+202F), usados
+  // como separador de milhares em alguns documentos pt-PT, além de \s.
+  // eslint-disable-next-line no-irregular-whitespace -- intencional, ver comentário acima
   const bruto = String(texto ?? "").trim().replace(/[€\s  ]/g, "");
   if (bruto === "" || bruto === "-" || bruto === "+") {
     return { ok: true, valor: null, vazio: true, erro: null };

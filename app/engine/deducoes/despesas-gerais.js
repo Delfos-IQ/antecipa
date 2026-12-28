@@ -1,7 +1,7 @@
 // Despesas gerais e familiares (art.º 78.º-B CIRS): 35% até 250 € por
 // titular (500 € conjunta); família monoparental 45% até 335 €. Em
 // separada: despesas próprias a 100% e dos dependentes a 50% da base.
-import { round2, baseMapaPorRegime, clampEur, eur } from "../numero.js";
+import { baseMapaPorRegime, clampEur, eur } from "../numero.js";
 const clamp = clampEur;
 export function calcularDespesasGerais({ deducoesColeta, limites, regime, monoparental, pessoaPropriaId }) {
   const cfg = limites.despesasGeraisFamiliares;

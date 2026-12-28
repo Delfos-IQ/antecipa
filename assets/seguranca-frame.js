@@ -13,7 +13,7 @@
         document.body.style.display = "none";
       });
     }
-  } catch (erro) {
+  } catch (_erro) {
     document.addEventListener("DOMContentLoaded", function () {
       document.body.style.display = "none";
     });

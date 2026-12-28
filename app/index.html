@@ -33,10 +33,11 @@
        autoalojadas em vendor/, fontes do sistema). Sem unsafe-inline/
        unsafe-eval em scripts; style-src-attr transitório porque a UI
        ainda usa atributos style inline. frame-ancestors em meta é
-       ignorado pelos browsers — a mitigação é seguranca-frame.js. -->
+       ignorado pelos browsers — a mitigação é assets/seguranca-frame.js
+       (partilhado com a landing, ver index.html da raiz). -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'; media-src 'none'; upgrade-insecure-requests" />
   <meta name="referrer" content="no-referrer" />
-  <script src="seguranca-frame.js"></script>
+  <script src="../assets/seguranca-frame.js"></script>
   <!-- tema-early.js (botão de alternar tema — ver
        assets/tema-early.js para a explicação completa): <script>
        clássico, carregado antes do stylesheet para correr antes da 1ª
@@ -50,6 +51,7 @@
 </head>
 <body>
   <div id="app">
+    <a href="#main-view" class="skip-link">Saltar para o conteúdo principal</a>
     <header class="app-header">
       <div class="app-header__row">
         <!-- Sobre o fundo escuro do cabeçalho usa-se a versão em badge

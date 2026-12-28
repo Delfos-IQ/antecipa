@@ -685,14 +685,11 @@ export async function renderVentanaPerfil({ container, anoFiscal, onAnoFiscalMud
           // (engine/calculo-irs.js faz aritmética direta com este valor).
           const valor = Number(campoEl.value);
           atual.irsJovemAnoInicio = campoEl.value && Number.isFinite(valor) ? valor : atual.irsJovemAnoInicio || null;
-        } else if (campo === "irsJovemAtivo") {
-          // Checkbox transitório — NÃO se grava a si próprio (só existe
-          // para mostrar/esconder o campo "ano de início"); a presença de
-          // `irsJovemAnoInicio` é que decide a participação no regime para
-          // o motor (ver calcularIsencaoIrsJovem). Ligar = assume o ano
-          // fiscal ativo como ano de início por omissão (editável a
-          // seguir); desligar = limpa o ano de início.
-          atual.irsJovemAnoInicio = campoEl.checked ? atual.irsJovemAnoInicio || anoAtivo : null;
+          // (nota 28/12/2026, auditoria ESLint no-dupe-else-if: havia aqui
+          // um ramo duplicado "campo === irsJovemAtivo" — inatingível,
+          // porque o primeiro ramo desta cadeia já trata irsJovemAtivo
+          // antes do genérico de checkbox. Removido; sem mudança de
+          // comportamento, confirmado pelo motor de análise estática.)
         } else {
           atual[campo] = campo === "nome" ? campoEl.value.trim() : campoEl.value;
         }

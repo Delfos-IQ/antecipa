@@ -87,6 +87,7 @@ function carregarJsPdf() {
 // PDF: sem caracteres de controlo/bidi e sem transbordar a página.
 function textoSeguro(valor, maximo = 120) {
   return String(valor ?? "")
+    // eslint-disable-next-line no-control-regex -- intencional, ver comentário acima
     .replace(/[\u0000-\u001F\u007F-\u009F\u200E\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, "")
     .slice(0, maximo);
 }
@@ -279,7 +280,7 @@ function rodape(doc, y) {
   doc.text(`Gerado em ${formatarDataHora(new Date())}`, 40, y + 30);
 }
 
-export async function exportarPdfPessoal({ resultado, percentagemMediaReal, household, pessoas, declaracoes, anoFiscal }) {
+export async function exportarPdfPessoal({ resultado, percentagemMediaReal, household: _household, pessoas, declaracoes, anoFiscal }) {
   const badgeImg = await carregarBadge();
 
   const doc = await novoDoc();
@@ -295,7 +296,7 @@ export async function exportarPdfPessoal({ resultado, percentagemMediaReal, hous
   doc.save(`antecipa-simulacao-pessoal-${new Date().toISOString().slice(0, 10)}.pdf`);
 }
 
-export async function exportarPdfContabilista({ declaracoes, anoFiscal, household, pessoas }) {
+export async function exportarPdfContabilista({ declaracoes, anoFiscal, household: _household, pessoas: _pessoas }) {
   const badgeImg = await carregarBadge();
 
   const doc = await novoDoc();

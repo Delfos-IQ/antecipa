@@ -11,10 +11,11 @@
 // mantidos em sincronia à mão, um a seguir ao outro. Manter cada resumo a
 // uma linha curta, sem detalhes técnicos — isto é para o utilizador
 // confirmar "estou na versão mais recente?", não um changelog técnico.
-export const VERSAO_ATUAL = "2.81";
+export const VERSAO_ATUAL = "2.82";
 
 // Mais recente primeiro.
 export const HISTORICO_VERSOES = [
+  { versao: "2.82", resumo: "Auditoria de segurança e qualidade: reforço contra clickjacking também na página pública, contraste dos campos corrigido, ESLint com regras de segurança e atalho de acessibilidade para saltar para o conteúdo" },
   { versao: "2.80", resumo: "Segurança e confiança: dependências alojadas localmente, backup validado e pré-visualizado, limites em PDFs, arranque com recuperação (sem ecrãs em branco), entrada manual mensal, anti-duplicados, edição com desfazer, resultado com incerteza comunicada, oportunidades também na comparação de casal, acessibilidade e textos de privacidade exatos" },
   { versao: "2.81", resumo: "Limpeza de privacidade no histórico público do repositório — sem alterações visíveis na app" },
   { versao: "2.79", resumo: "Correções fiscais P0 (auditoria dez/2026): escalões 2026, quociente familiar, mínimo de existência, monoparental, limite global, habitação, PPR por idade, lares, Categoria B, benefício municipal e mínimos do art.º 95.º; âmbito continental/residentes visível" },
