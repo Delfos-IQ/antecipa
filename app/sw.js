@@ -11,7 +11,7 @@
 // A lista de precache é verificada em CI contra o grafo real de imports
 // e os ficheiros vendor (scripts/verificar.mjs).
 
-const CACHE_NAME = "antecipa-v2.83";
+const CACHE_NAME = "antecipa-v2.84";
 const TIMEOUT_REDE_MS = 3000;
 
 const ASSETS_ESTATICOS = [
@@ -44,6 +44,7 @@ const ASSETS_ESTATICOS = [
   "./engine/projecao.js",
   "./engine/quociente.js",
   "./export/pdf-export.js",
+  "./integracoes/atlascore.js",
   "./parsers/parser-recibo-verde.js",
   "./parsers/parser-talao.js",
   "./parsers/pdf-text.js",

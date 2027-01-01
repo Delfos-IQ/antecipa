@@ -11,10 +11,11 @@
 // mantidos em sincronia à mão, um a seguir ao outro. Manter cada resumo a
 // uma linha curta, sem detalhes técnicos — isto é para o utilizador
 // confirmar "estou na versão mais recente?", não um changelog técnico.
-export const VERSAO_ATUAL = "2.83";
+export const VERSAO_ATUAL = "2.84";
 
 // Mais recente primeiro.
 export const HISTORICO_VERSOES = [
+  { versao: "2.84", resumo: "Novo, opcional e desativado por omissão: ligação ao AtlasCore (em Perfil) para enviar automaticamente o bruto, líquido e retenções de cada talão para outra app sua — nunca o nome, o NIF nem o ficheiro. Quem não o ativar não nota nenhuma diferença" },
   { versao: "2.83", resumo: "Correção importante de cálculo: os dependentes deixam de alterar o quociente (o IRS de quem tem filhos ou ascendentes aparecia abaixo do real); em separada, os filhos contam nas duas declarações; exigência de fatura calculada sobre o IVA. Reveja a sua simulação" },
   { versao: "2.82", resumo: "Auditoria de segurança e qualidade: reforço contra clickjacking também na página pública, contraste dos campos corrigido, ESLint com regras de segurança e atalho de acessibilidade para saltar para o conteúdo" },
   { versao: "2.80", resumo: "Segurança e confiança: dependências alojadas localmente, backup validado e pré-visualizado, limites em PDFs, arranque com recuperação (sem ecrãs em branco), entrada manual mensal, anti-duplicados, edição com desfazer, resultado com incerteza comunicada, oportunidades também na comparação de casal, acessibilidade e textos de privacidade exatos" },

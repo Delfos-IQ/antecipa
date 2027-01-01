@@ -14,12 +14,23 @@ import {
   escapeHtml, cssEscape, formatarMoedaPt, mostrarToast, dialogoConfirmacao,
   dialogoAviso, prenderFoco,
 } from "./utils/validacao.js";
+import { enviarReciboSeAtivo } from "../integracoes/atlascore.js";
+import { VERSAO_ATUAL } from "../data/versao.js";
 
 const {
   getPessoas, getDocumentosDoMes, saveDocumento, saveRubricas,
   getRubricasDoDocumento, getModeloEntidade, guardarCorrecoesEntidade,
-  removeDocumento, reatribuirDocumento,
+  removeDocumento, reatribuirDocumento, getHousehold,
 } = armazenamento;
+
+// Conector AtlasCore: corre em segundo plano depois de o documento já
+// estar gravado localmente, nunca bloqueia nem pode fazer falhar o
+// fluxo de gravação — ver integracoes/atlascore.js.
+function sincronizarComAtlasCore(documento, rubricas) {
+  getHousehold()
+    .then((household) => enviarReciboSeAtivo({ household, documento, rubricas, appVersion: VERSAO_ATUAL }))
+    .catch((erro) => console.warn("[AtlasCore] Sincronização em segundo plano falhou:", erro));
+}
 
 function formatarMoeda(valor) {
   return formatarMoedaPt(valor).replace(" €", '<span class="moeda">€</span>');
@@ -420,6 +431,7 @@ function abrirManual({ mes, anoFiscal, pessoaId, pessoas, tipo, docsExistentes, 
         origemManual: true,
       });
       await saveRubricas(documento.id, rubricas);
+      sincronizarComAtlasCore(documento, rubricas);
       onGravado(pessoaIdFinal ?? pessoaId);
     },
   });
@@ -505,6 +517,7 @@ async function abrirSeletorFicheiro({ mes, anoFiscal, pessoaId, pessoas, docsExi
           if (nifEntidade && correcoesAprendidas && Object.keys(correcoesAprendidas).length && typeof guardarCorrecoesEntidade === "function") {
             await guardarCorrecoesEntidade(nifEntidade, correcoesAprendidas);
           }
+          sincronizarComAtlasCore(documento, rubricasConfirmadas);
           onGravado(pessoaIdConfirmado ?? pessoaId);
         },
       });
