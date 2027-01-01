@@ -19,7 +19,7 @@ Publicado em produção via GitHub Pages, a partir da raiz do repositório: http
 
 ## O que está feito
 
-- **Motor de cálculo** (`engine/calculo-irs.js`) — simula a cadeia de cálculo do IRS (rendimento global, deduções específicas, mínimo de existência, quociente familiar com tetos, importância apurada, solidariedade, deduções à coleta com limite global, coleta líquida, retenções, resultado com mínimos do art.º 95.º), com testes sintéticos e vetores de aceitação da auditoria P0 de dez/2026.
+- **Motor de cálculo** (`engine/calculo-irs.js`) — simula a cadeia de cálculo do IRS (rendimento global, deduções específicas, mínimo de existência, quociente conjugal, importância apurada, solidariedade, deduções à coleta com limite global, coleta líquida, retenções, resultado com mínimos do art.º 95.º), com testes sintéticos e vetores de aceitação da auditoria P0 de dez/2026.
 - **Categoria A (trabalho dependente) e Categoria B (recibos verdes, regime simplificado)** — coeficiente do regime simplificado escolhido por pessoa consoante a atividade declarada em Perfil (ex.: "serviços em geral" a 0,35 vs. atividades da tabela do art.º 151º, como enfermagem ou medicina, a 0,75), com a regra de despesas comprovadas de 15% para coeficientes 0,75/0,35 (a falta acresce ao coletável; não há dedução mínima garantida).
 - **`compararRegimes()`** — compara automaticamente declaração conjunta vs. separada para um casal e mostra qual compensa mais, com o desglose completo de cada uma lado a lado (deduções partilhadas do agregado divididas corretamente, nunca duplicadas).
 - **Simulação retrospetiva de anos fiscais anteriores já fechados**, além do ano corrente — não só "o que vou pagar este ano", também "quanto deveria ter pago no ano passado".

@@ -260,7 +260,7 @@ export const pt = {
     // quociente familiar (ver nota em guardaPartilhadaAjuda, abaixo) — só a
     // dedução fixa à coleta.
     dependentesCorpo:
-      "Cada dependente elegível dá direito a uma dedução à coleta (art.º 78º-A CIRS) e conta para o quociente familiar (art.º 69.º). O valor depende da idade a 31 de dezembro. Dependente adulto (mais de 25 anos) ou com rendimento próprio elevado pode deixar de ser elegível.",
+      "Cada dependente elegível dá direito a uma dedução à coleta (art.º 78º-A CIRS) e não altera o quociente (art.º 69.º). O valor depende da idade a 31 de dezembro. Dependente adulto (mais de 25 anos) ou com rendimento próprio elevado pode deixar de ser elegível.",
     dependenteNomePlaceholder: "Nome",
     dataNascimentoLabel: "Data de nascimento",
     guardaPartilhada: "Guarda partilhada",
@@ -440,7 +440,7 @@ export const pt = {
       exigenciaFatura: {
         titulo: "Exigência de fatura (categorias do e-Fatura)",
         corpoHint:
-          "Introduza o valor anual gasto em cada categoria (com IVA incluído), tal como aparece no Portal e-Fatura. O Antecipa aplica a percentagem legal e o teto de 250€/agregado (partilhado entre estas categorias).",
+          "Introduza o valor anual gasto em cada categoria (com IVA incluído), tal como aparece no Portal e-Fatura. O Antecipa estima o IVA contido nesse valor, aplica a percentagem legal e o teto de 250€/agregado (partilhado entre estas categorias). É uma estimativa: confirme o valor final no e-Fatura.",
         exigenciaFaturaRestauracao: { label: "Restauração", hint: "Refeições em restaurantes, cafés. Dedução de 15% do IVA." },
         exigenciaFaturaReparacaoAutomovel: { label: "Reparação automóvel", hint: "Oficinas e reparação de veículos. Dedução de 15% do IVA." },
         exigenciaFaturaPassesMensais: { label: "Passes mensais / transportes públicos", hint: "Passes e bilhetes de transportes públicos. Dedução de 100% do IVA (mesmo teto de 250€)." },

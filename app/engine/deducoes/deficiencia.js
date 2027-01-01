@@ -12,6 +12,7 @@ export function calcularDeducaoDeficiencia({ pessoas = [], dependentes = [], lim
     if (!d?.deficiencia) return 0;
     let v = config.dependenteOuAscendente + (d.incapacidadeIgualOuSuperior90 ? config.despesaAcompanhamentoIncapacidade90 : 0);
     if (d.residenciaAlternada || d.guarda === "partilhada") v /= 2;
+    if (d.repartidoEntreConjuges) v /= 2;
     return v;
   });
   return { total: round2(titulares + deps), referenciaLegal: "art.º 87.º CIRS" };

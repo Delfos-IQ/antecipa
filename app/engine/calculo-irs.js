@@ -434,30 +434,22 @@ function calcularAjusteRendimentosAnosAnteriores(input = 0) {
 
 /**
  * 5. Quociente Familiar (art.º 69.º CIRS)
- * Conjunta: 2 + 0,3N; separada: 1 + 0,15N por declaração;
- * monoparental/outro titular único: 1 + 0,3N. N = dependentes e
- * ascendentes elegíveis (excluído dependente com pensão de alimentos
- * deduzida). A redução de coleta atribuível a N tem tetos legais,
- * aplicados em calcularImportanciaApurada.
+ * Só o quociente conjugal: 2 em conjunta, 1 nos restantes casos. Os
+ * dependentes e ascendentes NÃO entram no divisor (Lei n.º 7-A/2016);
+ * contam apenas nas deduções à coleta.
  */
 function calcularQuocienteFamiliar({ regime, monoparental = false, numMembros: numMembrosBruto = 0, tabela }) {
-  const numMembros = inteiroEntre(numMembrosBruto, 0, 50) ?? 0;
   const cfg = tabela.quociente;
   const tipo = regime === "conjunta" ? "conjunta" : regime === "separada" ? "separada" : monoparental ? "monoparental" : "individual";
   const base = tipo === "conjunta" ? cfg.base.conjunta : cfg.base.individual;
-  const acrescimo = (cfg.acrescimoPorMembro?.[tipo] ?? 0) * numMembros;
-  const tetos = cfg.tetosReducao?.[tipo] ?? [Infinity, Infinity, Infinity];
-  const tetoReducao = numMembros === 0 ? 0 : tetos[Math.min(numMembros, 3) - 1];
   return {
     linhaOficial: 5,
     referenciaLegal: "art.º 69.º CIRS",
     tipo,
     base,
-    dependentesConsiderados: numMembros,
-    somaDependentes: round2(acrescimo),
-    tetoReducaoColeta: tetoReducao,
+    dependentesConsiderados: inteiroEntre(numMembrosBruto, 0, 50) ?? 0,
     monoparental: !!monoparental,
-    total: round2(base + acrescimo),
+    total: base,
   };
 }
 
@@ -541,17 +533,7 @@ function calcularImportanciaApurada({ rendimentoParaTaxa, quociente, tabela, ise
   const rendimentoPorQuociente = comQuociente.porDivisor;
   const escalao = comQuociente.escalao;
   const coletaPorQuociente = quociente.total > 0 ? comQuociente.coleta / quociente.total : 0;
-  // Teto legal à redução de coleta atribuível a dependentes/ascendentes.
-  let importanciaApurada = comQuociente.coleta;
-  let reducaoQuociente = 0;
-  if (quociente.total > quociente.base) {
-    const semMembros = coletaComDivisor(rendimentoParaTaxa, quociente.base, tabela, isencaoIrsJovem).coleta;
-    reducaoQuociente = Math.max(0, semMembros - comQuociente.coleta);
-    if (reducaoQuociente > quociente.tetoReducaoColeta) {
-      importanciaApurada = semMembros - quociente.tetoReducaoColeta;
-    }
-  }
-  importanciaApurada = round2(Math.max(0, importanciaApurada));
+  const importanciaApurada = round2(Math.max(0, comQuociente.coleta));
 
   return {
     linhaOficial: 6,
@@ -563,8 +545,6 @@ function calcularImportanciaApurada({ rendimentoParaTaxa, quociente, tabela, ise
       parcelaAbater: escalao.parcelaAbater,
     },
     coletaPorQuociente: round2(coletaPorQuociente),
-    reducaoQuocienteFamiliar: round2(reducaoQuociente),
-    tetoReducaoQuociente: quociente.tetoReducaoColeta,
     isencaoIrsJovem: round2(isencaoIrsJovem),
     total: importanciaApurada,
   };
@@ -1164,15 +1144,21 @@ function deducoesColetaParaSeparada(deducoesColeta = {}, pessoa, dependentesAtri
   return resultado;
 }
 
+// Casal em tributação separada: os dependentes do agregado constam das
+// duas declarações (art.º 59.º n.º 1 e art.º 78.º n.os 9 e 14 CIRS).
+export function dependentesEmSeparada(dependentes = []) {
+  return dependentes.map((d) => ({ ...d, repartidoEntreConjuges: true }));
+}
+
 /**
  * Modo comparação automática: corre a cadeia duas vezes com os mesmos
  * dados de base — conjunta vs. separada A + separada B — e devolve os
  * dois resultados lado a lado, com o mais vantajoso assinalado.
  *
  * @param {Object} inputBase - tudo o que calcularDeclaracao precisa, EXCETO regime/rubricasPorPessoa/dependentes
- * @param {Object} pessoaA - { rubricas, dependentesAtribuidos }
- * @param {Object} pessoaB - { rubricas, dependentesAtribuidos }
- * @param {Array<Object>} todosDependentes - lista completa para o cenário conjunto
+ * @param {Object} pessoaA - { rubricas, pessoa, ascendentesAtribuidos }
+ * @param {Object} pessoaB - { rubricas, pessoa, ascendentesAtribuidos }
+ * @param {Array<Object>} todosDependentes - dependentes do agregado (repartidos pelos dois em separada)
  */
 // pessoaA/pessoaB podem trazer `.pessoa` (registo do titular, para a
 // dedução de deficiência) e `.ascendentesAtribuidos`. Tudo opcional.
@@ -1186,13 +1172,15 @@ export function compararRegimes(inputBase, pessoaA, pessoaB, todosDependentes, t
     ascendentes: todosAscendentes,
   });
 
+  const repartidos = dependentesEmSeparada(todosDependentes);
+
   const separadaA = calcularDeclaracao({
     ...inputBase,
     pagamentosPorConta: eur(inputBase.pagamentosPorConta ?? inputBase.deducoesColeta?.pagamentosPorConta) / 2,
-    deducoesColeta: deducoesColetaParaSeparada(inputBase.deducoesColeta, pessoaA?.pessoa, pessoaA?.dependentesAtribuidos ?? []),
+    deducoesColeta: deducoesColetaParaSeparada(inputBase.deducoesColeta, pessoaA?.pessoa, repartidos),
     regime: "separada",
     rubricasPorPessoa: [pessoaA?.rubricas ?? []],
-    dependentes: pessoaA?.dependentesAtribuidos ?? [],
+    dependentes: repartidos,
     pessoas: [pessoaA?.pessoa].filter(Boolean),
     ascendentes: pessoaA?.ascendentesAtribuidos ?? [],
   });
@@ -1200,10 +1188,10 @@ export function compararRegimes(inputBase, pessoaA, pessoaB, todosDependentes, t
   const separadaB = calcularDeclaracao({
     ...inputBase,
     pagamentosPorConta: eur(inputBase.pagamentosPorConta ?? inputBase.deducoesColeta?.pagamentosPorConta) / 2,
-    deducoesColeta: deducoesColetaParaSeparada(inputBase.deducoesColeta, pessoaB?.pessoa, pessoaB?.dependentesAtribuidos ?? []),
+    deducoesColeta: deducoesColetaParaSeparada(inputBase.deducoesColeta, pessoaB?.pessoa, repartidos),
     regime: "separada",
     rubricasPorPessoa: [pessoaB?.rubricas ?? []],
-    dependentes: pessoaB?.dependentesAtribuidos ?? [],
+    dependentes: repartidos,
     pessoas: [pessoaB?.pessoa].filter(Boolean),
     ascendentes: pessoaB?.ascendentesAtribuidos ?? [],
   });

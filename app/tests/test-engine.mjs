@@ -50,8 +50,8 @@ const dependente = { id: 1, nome: "Filho", guarda: "exclusiva" };
 
 const comp = compararRegimes(
   { anoFiscal: 2026, deducoesColeta: { saude: 800 } },
-  { rubricas: rubricasA, dependentesAtribuidos: [dependente] },
-  { rubricas: rubricasB, dependentesAtribuidos: [] },
+  { rubricas: rubricasA },
+  { rubricas: rubricasB },
   [dependente]
 );
 console.log("Conjunta:", comp.conjunta.resultado);
@@ -87,8 +87,8 @@ const rPartilhada = calcularDeclaracao({ ...baseIndividual, dependentes: [{ id: 
 // Quociente (linha 5): SEMPRE 1,00 (individual), com ou sem dependentes —
 // proteção direta contra reintroduzir por engano a regra pré-2016.
 assertIgual(rSemDependentes.linhas[5].total, 1.0, "quociente familiar individual sem dependentes = 1,00");
-assertIgual(rExclusiva.linhas[5].total, 1.3, "quociente monoparental/individual com 1 dependente = 1,30 (art.º 69.º CIRS, auditoria P0)");
-assertIgual(rPartilhada.linhas[5].total, 1.3, "quociente com 1 dependente em guarda partilhada = 1,30 (a metade aplica-se à dedução fixa, não ao quociente)");
+assertIgual(rExclusiva.linhas[5].total, 1.0, "dependentes não alteram o quociente (Lei n.º 7-A/2016)");
+assertIgual(rPartilhada.linhas[5].total, 1.0, "guarda partilhada também não altera o quociente");
 
 // Dedução por dependente (linha 8, art.º 78º-A): 600€ base, metade (300€) se partilhada.
 assertIgual(rExclusiva.linhas[8].porDependentes, 600, "dedução por dependente em guarda exclusiva = 600€ (valor base)");
@@ -1158,8 +1158,8 @@ const rubricasBaixaA = [{ categoria: "A", tipo: "abono", descricao: "Vencimento 
 const rubricasBaixaB = [{ categoria: "A", tipo: "abono", descricao: "Vencimento bruto", valorComRedu: 450 * 12 }];
 const compPartilha = compararRegimes(
   { anoFiscal: 2026, deducoesColeta: { saude: 2000, educacao: 500 } },
-  { rubricas: rubricasBaixaA, dependentesAtribuidos: [] },
-  { rubricas: rubricasBaixaB, dependentesAtribuidos: [] },
+  { rubricas: rubricasBaixaA },
+  { rubricas: rubricasBaixaB },
   []
 );
 assertIgual(compPartilha.conjunta.linhas[8].saude, 300, "conjunta: saúde plena (15% de 2.000€) — não é dividida");
@@ -1472,21 +1472,21 @@ const depIdade = (idade, id) => ({ id, dataNascimento: `${2026 - idade}-06-15`, 
 const vEscaloes = calcularDeclaracao({ anoFiscal: 2026, regime: "individual", rubricasPorPessoa: [rubricaA(24587.09)], dependentes: [], deducoesColeta: {} });
 assertIgual(vEscaloes.linhas[6].total, 3260.15, "P0 escalões 2026: coletável 20.000€ → coleta 3.260,15€");
 
-// 2. Conjunta coletável 40.000 €, 1 dependente: q=2,3, coleta ≈6.112,13€.
+// 2. Conjunta coletável 40.000 €, 1 dependente: q=2 (art.º 69.º), coleta 2×3.260,15€.
 const vConjunta = calcularDeclaracao({
   anoFiscal: 2026, regime: "conjunta", situacaoAgregado: "casal",
   rubricasPorPessoa: [rubricaA(24587.09), rubricaA(24587.09)],
   dependentes: [depIdade(10, 1)], pessoas: [{ id: "A" }, { id: "B" }], deducoesColeta: {},
 });
-assertIgual(vConjunta.linhas[5].total, 2.3, "P0 quociente conjunta com 1 dependente = 2,30");
-assertIgual(vConjunta.linhas[6].total, 6112.13, "P0 conjunta 40.000€/1 dep: coleta 6.112,13€ antes da dedução fixa");
+assertIgual(vConjunta.linhas[5].total, 2, "conjunta com 1 dependente: quociente 2,00");
+assertIgual(vConjunta.linhas[6].total, 6520.30, "conjunta 40.000€/1 dep: coleta 6.520,30€ antes da dedução fixa");
 
-// 3. Monoparental coletável 40.000 €, 1 dependente: teto de redução 350 € → 9.238,04 €.
+// 3. Monoparental coletável 40.000 €, 1 dependente: sem quociente por dependente → 9.588,04 €.
 const vMono = calcularDeclaracao({
   anoFiscal: 2026, regime: "individual", situacaoAgregado: "divorciado_dependentes",
   rubricasPorPessoa: [rubricaA(44587.09)], dependentes: [depIdade(10, 1)], deducoesColeta: {},
 });
-assertIgual(vMono.linhas[6].total, 9238.04, "P0 monoparental 40.000€/1 dep: coleta 9.238,04€ após teto de redução");
+assertIgual(vMono.linhas[6].total, 9588.04, "monoparental 40.000€/1 dep: coleta 9.588,04€ (quociente 1)");
 assertIgual(vMono.linhas[8].despesasGerais, 0, "P0 monoparental sem despesas gerais registadas = 0€");
 const vMonoGerais = calcularDeclaracao({
   anoFiscal: 2026, regime: "individual", situacaoAgregado: "divorciado_dependentes",
@@ -1572,5 +1572,32 @@ const vMunicipal = calcularDeclaracao({
 });
 assertIgual(vMunicipal.linhas[9].beneficioMunicipal, 163.01, "P0 benefício municipal participação 0% = 5% da coleta após deduções");
 
+
+
+console.log("\n--- Separada: dependentes repartidos pelos dois (art.º 59.º e 78.º CIRS) ---");
+const casalSep = (dependentes, deducoesColeta = {}) => compararRegimes(
+  { anoFiscal: 2026, situacaoAgregado: "casal", deducoesColeta },
+  { rubricas: rubricaA(24587.09), pessoa: { id: "A" } },
+  { rubricas: rubricaA(24587.09), pessoa: { id: "B" } },
+  dependentes
+).separada;
+const sep1 = casalSep([depIdade(10, 1)], { saudePorPessoa: { "d:1": 200 } });
+for (const t of ["A", "B"]) {
+  assertIgual(sep1[t].linhas[8].porDependentes, 300, `separada ${t}: metade da dedução do dependente`);
+  assertIgual(sep1[t].linhas[8].saude, 15, `separada ${t}: 15% de metade da saúde do dependente`);
+}
+const sep2 = casalSep([{ ...depIdade(10, 1), guarda: "partilhada" }]);
+assertIgual(sep2.B.linhas[8].porDependentes, 150, "separada com guarda partilhada: um quarto por titular");
+const defic = obterTabelaFiscal(2026).limitesDeducoes.deficiencia.dependenteOuAscendente;
+const sep3 = casalSep([{ ...depIdade(10, 1), deficiencia: true }]);
+assertIgual(sep3.A.linhas[8].deficiencia, defic / 2, "separada: metade da dedução de deficiência do dependente");
+
+console.log("\n--- Exigência de fatura: percentagem sobre o IVA, não sobre a despesa ---");
+const exig = (deducoesColeta) => calcularDeducoesAColeta({ deducoesColeta, tabela: obterTabelaFiscal(2026), regime: "conjunta", anoFiscal: 2026 }).exigenciaFatura;
+assertIgual(exig({ exigenciaFaturaRestauracao: 1130 }), 19.5, "restauração 1.130€ com IVA 13% → 15% de 130€");
+assertIgual(exig({ exigenciaFaturaDesporto: 123 }), 6.9, "desporto 123€ com IVA 23% → 30% de 23€");
+assertIgual(exig({ exigenciaFaturaPassesMensais: 106 }), 6, "passes 106€ com IVA 6% → 100% de 6€");
+assertIgual(exig({ exigenciaFaturaReparacaoAutomovel: 123, exigenciaFaturaOutras: 123 }), 6.9, "reparação e outras com IVA 23%");
+assertIgual(exig({ exigenciaFaturaImprensa: 106, exigenciaFaturaMedicamentosVeterinarios: 106, exigenciaFaturaCultura: 106 }), 6 + 2.1 + 0.9, "imprensa, veterinários e cultura com IVA 6%");
 
 console.log("\nTeste concluído" + (process.exitCode ? " COM FALHAS." : " sem exceções."));

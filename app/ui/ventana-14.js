@@ -18,7 +18,7 @@ import {
 } from "../storage/db.js";
 import { parseValorPt, formatarValorInput, mostrarErroCampo, limparErroCampo, mostrarToast } from "./utils/validacao.js";
 import { projetarAno, achatarRubricasDoAno } from "../engine/projecao.js";
-import { calcularDeclaracao, compararRegimes, detectarOportunidadePPR, detectarOportunidadeMaisValias, detectarSugestoesPagamento } from "../engine/calculo-irs.js";
+import { calcularDeclaracao, compararRegimes, detectarOportunidadePPR, detectarOportunidadeMaisValias, detectarSugestoesPagamento, dependentesEmSeparada } from "../engine/calculo-irs.js";
 import { obterTabelaFiscal } from "../data/legislacao-2026.js";
 import { escapeHtml } from "./utils/escape-html.js";
 import { exportarPdfPessoal, exportarPdfContabilista } from "../export/pdf-export.js";
@@ -201,13 +201,12 @@ export async function renderVentana14({ container, anoFiscal }) {
     let oportunidadesPorRegime = null;
     if ((regime === "comparar_ambos" || regime === "separada") && pessoas.length === 2) {
       const atribuidoA = String(household?.atribuicaoSeparadaId ?? pessoas[0].id) === String(pessoas[0].id);
-      // ascendentesAtribuidos segue a MESMA simplificação já existente para
-      // dependentesAtribuidos: tudo atribuído a A por omissão, B fica sem
-      // nenhum — atribuição por pessoa ainda não modelada nesta ventana em
+      // Os dependentes entram nas duas declarações (compararRegimes); os
+      // ascendentes são atribuídos a um titular, escolhido no ecrã.
       comparacao = compararRegimes(
         inputBase,
-        { rubricas: rubricasPorPessoa[0].rubricas, dependentesAtribuidos: atribuidoA ? dependentes : [], pessoa: pessoas[0], ascendentesAtribuidos: atribuidoA ? ascendentes : [] },
-        { rubricas: rubricasPorPessoa[1].rubricas, dependentesAtribuidos: atribuidoA ? [] : dependentes, pessoa: pessoas[1], ascendentesAtribuidos: atribuidoA ? [] : ascendentes },
+        { rubricas: rubricasPorPessoa[0].rubricas, pessoa: pessoas[0], ascendentesAtribuidos: atribuidoA ? ascendentes : [] },
+        { rubricas: rubricasPorPessoa[1].rubricas, pessoa: pessoas[1], ascendentesAtribuidos: atribuidoA ? [] : ascendentes },
         dependentes,
         ascendentes
       );
@@ -218,7 +217,7 @@ export async function renderVentana14({ container, anoFiscal }) {
         const inputSep = {
           ...inputBase, regime: "separada",
           rubricasPorPessoa: [rubricasPorPessoa[i].rubricas],
-          dependentes: (i === 0) === atribuidoA ? dependentes : [],
+          dependentes: dependentesEmSeparada(dependentes),
           pessoas: [pessoa],
           ascendentes: (i === 0) === atribuidoA ? ascendentes : [],
         };
@@ -392,7 +391,7 @@ export async function renderVentana14({ container, anoFiscal }) {
       ${temDocsEManual ? `<div class="aviso-confirmacao" role="alert" style="margin-top:var(--space-3)"><strong>Possível duplicação:</strong> há documentos carregados e rendimento anual manual. Se o manual for dos mesmos rendimentos, apague-o em Deduções — caso contrário o ano fica contado duas vezes. <button type="button" class="btn btn-ghost" data-action="ir-deducoes">Rever em Deduções</button></div>` : ""}
       ${avisosSimulacao.length ? `<div class="card" style="margin-top:var(--space-3)" role="note"><h3 class="section-title" style="margin-top:0">${pt.ventana14.avisosTitulo}</h3><ul class="field-hint">${avisosSimulacao.map((a) => `<li>${escapeHtml(a)}</li>`).join("")}</ul></div>` : ""}
 
-      ${comparacao ? renderComparacao(comparacao, regimeSelecionado, estado.pessoas, estado.household, estado.dependentes, estado.ascendentes ?? ascendentes) : ""}
+      ${comparacao ? renderComparacao(comparacao, regimeSelecionado, estado.pessoas, estado.household, estado.ascendentes ?? ascendentes) : ""}
 
       ${sugestoesPagamento.length > 0 ? renderSugestoesPagamento(sugestoesPagamento) : ""}
 
@@ -622,7 +621,7 @@ function melhorSeparado(separada) {
 // muda com o clique — indica sempre qual É objetivamente melhor); por
 // omissão os dois coincidem, porque `regimeSelecionado` começa sempre no
 // mais vantajoso.
-function renderComparacao(comparacao, regimeSelecionado, pessoas = [], household = null, dependentes = [], ascendentes = []) {
+function renderComparacao(comparacao, regimeSelecionado, pessoas = [], household = null, ascendentes = []) {
   const totalA = comparacao.separada.A.resultado;
   const totalB = comparacao.separada.B.resultado;
   const nomeA = pessoas[0]?.nome || "1.º titular";
@@ -655,9 +654,9 @@ function renderComparacao(comparacao, regimeSelecionado, pessoas = [], household
     </div>
     <p class="field-hint" style="margin-top:var(--space-2)">${pt.ventana14.escolherComparacaoDica}</p>
     <p class="muted" style="margin-top:var(--space-3)">${pt.ventana14.diferenca}: <strong class="num">${formatarMoeda(comparacao.diferenca)}</strong></p>
-    ${(dependentes.length || ascendentes.length) ? `
+    ${ascendentes.length ? `
     <div class="field" style="margin-top:var(--space-3)">
-      <label for="atribuicao-separada">Em declarações separadas, dependentes e ascendentes contam para</label>
+      <label for="atribuicao-separada">Em declarações separadas, os ascendentes contam para</label>
       <select id="atribuicao-separada" data-action="atribuicao-separada">
         ${pessoas.map((p) => `<option value="${escapeHtml(p.id)}" ${String(p.id) === atribuidoId ? "selected" : ""}>${escapeHtml(p.nome || p.id)}</option>`).join("")}
       </select>

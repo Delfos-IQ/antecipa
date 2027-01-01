@@ -18,7 +18,10 @@ export function valorDeducaoPorDependente(dependente, posicao, anoFiscal, limite
     valor = idade !== null && idade <= 6 ? limites.dependentes.segundoEmDianteAte6Anos : limites.dependentes.primeiro;
   }
   const metade = dependente?.residenciaAlternada || dependente?.guarda === "partilhada";
-  return metade ? round2(valor / 2) : valor;
+  // Casal em separada: o dependente consta das duas declarações e cada
+  // uma deduz metade (art.º 78.º n.º 9 CIRS).
+  const fator = (metade ? 0.5 : 1) * (dependente?.repartidoEntreConjuges ? 0.5 : 1);
+  return round2(valor * fator);
 }
 
 // Valores por dependente (mesma ordem da lista recebida), com a

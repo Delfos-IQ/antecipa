@@ -177,17 +177,8 @@ export const legislacaoFiscal = [
 
     quociente: {
       base: { individual: 1, conjunta: 2 },
-      // Art.º 69.º CIRS: acréscimo por dependente/ascendente elegível
-      // e tetos à redução de coleta que dele resulta.
-      acrescimoPorMembro: { conjunta: 0.3, separada: 0.15, monoparental: 0.3, individual: 0.3 },
-      tetosReducao: {
-        conjunta: [600, 1250, 2000],
-        monoparental: [350, 750, 1200],
-        separada: [300, 625, 1000],
-        individual: [350, 750, 1200],
-      },
       confirmado: true,
-      fonte: "Herdado do bloco 2026 — art.º 69º CIRS, regra inalterada desde a Lei n.º 7-A/2016.",
+      fonte: "Herdado do bloco 2026 — art.º 69º CIRS: só quociente conjugal desde a Lei n.º 7-A/2016.",
     },
 
     limitesDeducoes: {
@@ -646,15 +637,6 @@ export const legislacaoFiscal = [
     // calcularQuocienteFamiliar, para o histórico completo do erro.
     quociente: {
       base: { individual: 1, conjunta: 2 },
-      // Art.º 69.º CIRS: acréscimo por dependente/ascendente elegível
-      // e tetos à redução de coleta que dele resulta.
-      acrescimoPorMembro: { conjunta: 0.3, separada: 0.15, monoparental: 0.3, individual: 0.3 },
-      tetosReducao: {
-        conjunta: [600, 1250, 2000],
-        monoparental: [350, 750, 1200],
-        separada: [300, 625, 1000],
-        individual: [350, 750, 1200],
-      },
       confirmado: true,
       fonte:
         "art.º 69º CIRS, na redação vigente desde a Lei n.º 7-A/2016 (revogou o acréscimo por dependente) — " +

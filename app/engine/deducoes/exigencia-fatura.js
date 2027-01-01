@@ -5,21 +5,28 @@
 // culturais apenas quando a tabela do ano o prevê (2026).
 import { baseMapaPorRegime, clampEur, eur } from "../numero.js";
 const clamp = clampEur;
+// O utilizador introduz a despesa com IVA; a dedução incide sobre o IVA.
+// Estimativa pela taxa habitual de cada setor no continente (uma fatura
+// pode misturar taxas, ex.: bebidas alcoólicas num restaurante).
+const TAXAS_IVA = {
+  restauracao: 0.13, reparacao: 0.23, outras: 0.23, passes: 0.06,
+  imprensa: 0.06, veterinarios: 0.06, desporto: 0.23, cultura: 0.06,
+};
+const ivaContido = (despesa, taxa) => (despesa * taxa) / (1 + taxa);
 export function calcularExigenciaFatura({ deducoesColeta, limites, regime, pessoaPropriaId }) {
   const cfg = limites.exigenciaFatura;
   const fator = regime === "separada" ? 0.5 : 1;
   const baseDe = (campo, mapa) =>
     eur(deducoesColeta[campo]) * fator + baseMapaPorRegime(deducoesColeta[mapa], { regime, pessoaPropriaId });
+  const iva = (nome, taxa) => ivaContido(baseDe(`exigenciaFatura${nome}`, `exigenciaFatura${nome}PorPessoa`), TAXAS_IVA[taxa]);
   let calculado =
-    (baseDe("exigenciaFaturaRestauracao", "exigenciaFaturaRestauracaoPorPessoa")
-      + baseDe("exigenciaFaturaReparacaoAutomovel", "exigenciaFaturaReparacaoAutomovelPorPessoa")
-      + baseDe("exigenciaFaturaOutras", "exigenciaFaturaOutrasPorPessoa")) * (cfg.percentagem ?? 0.15)
-    + baseDe("exigenciaFaturaPassesMensais", "exigenciaFaturaPassesMensaisPorPessoa") * (cfg.percentagemTransportesPublicos ?? 1)
-    + baseDe("exigenciaFaturaImprensa", "exigenciaFaturaImprensaPorPessoa") * (cfg.percentagemImprensa ?? 1)
-    + baseDe("exigenciaFaturaMedicamentosVeterinarios", "exigenciaFaturaMedicamentosVeterinariosPorPessoa") * (cfg.percentagemMedicamentosVeterinarios ?? 0.35)
-    + baseDe("exigenciaFaturaDesporto", "exigenciaFaturaDesportoPorPessoa") * (cfg.percentagemDesporto ?? 0.3);
+    (iva("Restauracao", "restauracao") + iva("ReparacaoAutomovel", "reparacao") + iva("Outras", "outras")) * (cfg.percentagem ?? 0.15)
+    + iva("PassesMensais", "passes") * (cfg.percentagemTransportesPublicos ?? 1)
+    + iva("Imprensa", "imprensa") * (cfg.percentagemImprensa ?? 1)
+    + iva("MedicamentosVeterinarios", "veterinarios") * (cfg.percentagemMedicamentosVeterinarios ?? 0.35)
+    + iva("Desporto", "desporto") * (cfg.percentagemDesporto ?? 0.3);
   if (cfg.setoresCulturaisAplicavel) {
-    calculado += baseDe("exigenciaFaturaCultura", "exigenciaFaturaCulturaPorPessoa") * (cfg.percentagemSetoresCulturais ?? 0.15);
+    calculado += iva("Cultura", "cultura") * (cfg.percentagemSetoresCulturais ?? 0.15);
   }
   const legado = eur(deducoesColeta.exigenciaFatura) * fator;
   const teto = cfg.limite * fator;

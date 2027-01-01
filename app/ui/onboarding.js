@@ -199,8 +199,6 @@ export function criarOnboarding({ container, onConcluido }) {
   function renderQuociente() {
     const q = quocienteEstimado({
       regime: estado.situacao === "casal" ? (estado.regimeTributacao === "separada" ? "separada" : "conjunta") : "individual",
-      numDependentes: estado.numDependentesEstimado,
-      monoparental: estado.situacao !== "casal" && estado.numDependentesEstimado >= 1,
     });
     return `
       <div class="field" style="margin-top:var(--space-4)">
