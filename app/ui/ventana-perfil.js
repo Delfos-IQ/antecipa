@@ -145,6 +145,16 @@ export async function renderVentanaPerfil({ container, anoFiscal, onAnoFiscalMud
 
   async function montar() {
     const household = await getHousehold();
+    // O cartão do AtlasCore fica invisível por omissão (é uma funcionalidade
+    // pessoal do Daniel, não para o público geral do Antecipa): só aparece
+    // depois de abrir a app com ?atlascore=1 na URL, uma vez. Essa visita
+    // fica memorizada (household.atlasCore.revelado) para não ter de repetir
+    // o parâmetro sempre — e continua a aparecer se alguém já o ativou.
+    if (new URLSearchParams(location.search).get("atlascore") === "1" && !household?.atlasCore?.revelado) {
+      await saveHousehold({ atlasCore: { ...(household?.atlasCore ?? {}), revelado: true } });
+      if (household) household.atlasCore = { ...(household.atlasCore ?? {}), revelado: true };
+    }
+    const mostrarAtlasCore = Boolean(household?.atlasCore?.revelado || household?.atlasCore?.ativo);
     const pessoas = await getPessoas();
     const dependentes = (await getDependentes()).sort((a, b) => (a.id ?? 0) - (b.id ?? 0));
     const ascendentes = (await getAscendentes()).sort((a, b) => (a.id ?? 0) - (b.id ?? 0));
@@ -489,6 +499,39 @@ export async function renderVentanaPerfil({ container, anoFiscal, onAnoFiscalMud
           </button>
         </div>
       </div>
+
+      ${mostrarAtlasCore ? `
+      <div class="card">
+        ${cabecalhoCartao("higiene", pt.atlasCore.titulo)}
+        <p class="field-hint" style="margin-bottom:var(--space-3)">${pt.atlasCore.corpo}</p>
+        <div class="field" style="margin-bottom:var(--space-2)">
+          <label class="row" style="gap:var(--space-2);align-items:center">
+            <input type="checkbox" data-action="atlascore-ativo" ${household?.atlasCore?.ativo ? "checked" : ""} />
+            ${pt.atlasCore.ativarLabel}
+          </label>
+        </div>
+        <div class="field">
+          <label for="atlascore-url">${pt.atlasCore.urlLabel}</label>
+          <input type="url" id="atlascore-url" placeholder="${escapeHtml(pt.atlasCore.urlPlaceholder)}" value="${escapeHtml(household?.atlasCore?.url ?? "")}" />
+        </div>
+        <div class="field">
+          <label for="atlascore-chave">${pt.atlasCore.chaveLabel}</label>
+          <input type="password" id="atlascore-chave" placeholder="${escapeHtml(pt.atlasCore.chavePlaceholder)}" value="${escapeHtml(household?.atlasCore?.chave ?? "")}" autocomplete="off" />
+        </div>
+        ${pessoas.length ? `
+        <div class="field" style="margin-top:var(--space-2)">
+          <p class="field-hint" style="margin-bottom:var(--space-1)">${pt.atlasCore.mapaCorpo}</p>
+          ${pessoas.map((p) => `
+            <div class="row" style="gap:var(--space-2);align-items:center;justify-content:space-between;margin-bottom:var(--space-1)">
+              <span>${escapeHtml(p.nome || pt.perfil.agregadoNomePlaceholder)}</span>
+              <select data-action="atlascore-sujeito" data-pessoa-id="${escapeHtml(p.id)}" style="flex:none">
+                <option value="" ${!household?.atlasCore?.mapaSujeitos?.[p.id] ? "selected" : ""}>${pt.atlasCore.mapaOpcaoVazia}</option>
+                <option value="D" ${household?.atlasCore?.mapaSujeitos?.[p.id] === "D" ? "selected" : ""}>D</option>
+                <option value="V" ${household?.atlasCore?.mapaSujeitos?.[p.id] === "V" ? "selected" : ""}>V</option>
+              </select>
+            </div>`).join("")}
+        </div>` : ""}
+      </div>` : ""}
 
       ${modelosAprendidos !== null ? `
       <div class="card">
@@ -923,6 +966,37 @@ export async function renderVentanaPerfil({ container, anoFiscal, onAnoFiscalMud
     container.querySelector('[data-action="exportar-tudo"]')?.addEventListener("click", async () => {
       try { await exportarComAviso(); }
       catch (err) { console.error("[Antecipa] Erro ao exportar:", err); mostrarToast("Não foi possível exportar o backup."); }
+    });
+
+    // Lê sempre o household mais recente da base de dados antes de
+    // mesclar — a variável "household" desta renderização fica desatualizada
+    // depois da 1ª gravação, e saveHousehold substitui "atlasCore" por
+    // inteiro (não faz merge profundo), por isso mesclar a partir de uma
+    // cópia antiga perdia o campo gravado imediatamente antes.
+    function guardarAtlasCoreParcial(parcial) {
+      return gravarComAviso(async () => {
+        const atual = await getHousehold();
+        return saveHousehold({ atlasCore: { ...(atual?.atlasCore ?? {}), ...parcial } });
+      });
+    }
+    container.querySelector('[data-action="atlascore-ativo"]')?.addEventListener("change", (e) => {
+      guardarAtlasCoreParcial({ ativo: e.target.checked });
+    });
+    container.querySelector("#atlascore-url")?.addEventListener("change", (e) => {
+      guardarAtlasCoreParcial({ url: e.target.value.trim() });
+    });
+    container.querySelector("#atlascore-chave")?.addEventListener("change", (e) => {
+      guardarAtlasCoreParcial({ chave: e.target.value.trim() });
+    });
+    container.querySelectorAll('[data-action="atlascore-sujeito"]').forEach((select) => {
+      select.addEventListener("change", async (e) => {
+        const atual = await getHousehold();
+        const mapaAtual = { ...(atual?.atlasCore?.mapaSujeitos ?? {}) };
+        const pessoaId = e.target.dataset.pessoaId;
+        if (e.target.value) mapaAtual[pessoaId] = e.target.value;
+        else delete mapaAtual[pessoaId];
+        guardarAtlasCoreParcial({ mapaSujeitos: mapaAtual });
+      });
     });
 
     container.querySelector('[data-action="importar-tudo"]')?.addEventListener("click", () => {

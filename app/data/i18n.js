@@ -481,6 +481,24 @@ export const pt = {
     },
   },
 
+  // Conector opcional e privado com o AtlasCore (motor de integração
+  // pessoal do utilizador, fora desta app). Desativado por omissão —
+  // ver integracoes/atlascore.js.
+  atlasCore: {
+    titulo: "AtlasCore (opcional)",
+    corpo: "Liga esta app ao teu motor pessoal AtlasCore para enviar automaticamente o bruto, líquido e retenções de cada talão — nunca o nome, NIF ou o ficheiro. Desativado por omissão.",
+    ativarLabel: "Ativar o conector",
+    urlLabel: "URL do motor",
+    urlPlaceholder: "https://atlascore.oteuusuario.workers.dev",
+    chaveLabel: "Chave de API",
+    chavePlaceholder: "A chave que geraste para a Antecipa",
+    mapaTitulo: "Quem é quem no AtlasCore",
+    mapaCorpo: "Para cada titular, escolhe se corresponde a D ou a V no motor (não sai daqui o nome, só esta letra).",
+    mapaOpcaoVazia: "— não sincronizar —",
+    estadoEnviado: "Último talão sincronizado.",
+    estadoErro: "Não foi possível sincronizar o último talão — o documento ficou guardado na mesma.",
+  },
+
   // Copy da landing pública (index.html na raiz do site — ver secção
   // "Landing pública" do BRAND.md). Vive aqui por coerência, ainda que a
   // landing seja HTML estático e não carregue este módulo diretamente.

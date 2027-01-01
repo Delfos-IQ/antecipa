@@ -34,8 +34,13 @@
        unsafe-eval em scripts; style-src-attr transitório porque a UI
        ainda usa atributos style inline. frame-ancestors em meta é
        ignorado pelos browsers — a mitigação é assets/seguranca-frame.js
-       (partilhado com a landing, ver index.html da raiz). -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'; media-src 'none'; upgrade-insecure-requests" />
+       (partilhado com a landing, ver index.html da raiz). connect-src
+       inclui o hostname exato (sem comodim) do Worker pessoal do Daniel
+       do conector opcional e desativado por omissão do AtlasCore (ver
+       integracoes/atlascore.js e Perfil; implantado em 01/01/2027, ver
+       AtlasCore/ESTADO.md) — sem ativar o conector, nenhum pedido sai
+       para lá. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://atlascore.silman-helvetin.workers.dev; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'; media-src 'none'; upgrade-insecure-requests" />
   <meta name="referrer" content="no-referrer" />
   <script src="../assets/seguranca-frame.js"></script>
   <!-- tema-early.js (botão de alternar tema — ver
